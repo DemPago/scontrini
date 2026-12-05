@@ -1,0 +1,24 @@
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '0 8 */3 * *'  # ogni 3 giorni alle 08:00 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping Supabase per evitare la pausa automatica
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping REST API
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/trips?select=id&limit=1")
+          echo "HTTP status: $STATUS"
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
+            echo "Ping riuscito."
+          else
+            echo "Ping fallito con status $STATUS" && exit 1
+          fi
