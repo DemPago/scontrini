@@ -77,7 +77,7 @@ export default function ExportScreen() {
       />
 
       <View style={styles.infoBox}>
-        <Text style={styles.infoText}>Verrà allegato l'Excel già generato + tutte le foto degli scontrini.</Text>
+        <Text style={styles.infoText}>{"Verrà allegato l'Excel già generato + tutte le foto degli scontrini."}</Text>
       </View>
 
       <TouchableOpacity style={styles.sendBtn} onPress={send} disabled={exporting}>

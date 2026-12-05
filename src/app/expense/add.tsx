@@ -3,6 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ScrollView, Alert, ActivityIndicator, Image,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -25,6 +26,7 @@ export default function AddExpenseScreen() {
   const [attachmentName, setAttachmentName] = useState<string | null>(null);
   const [saving, setSaving]                 = useState(false);
   const [analyzing, setAnalyzing]           = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const pickImage = async (useCamera: boolean) => {
     const perm = useCamera
@@ -105,7 +107,6 @@ export default function AddExpenseScreen() {
 
   const save = async () => {
     if (!amount || isNaN(parseFloat(amount))) { Alert.alert('Importo mancante', 'Inserisci un importo valido.'); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { Alert.alert('Data non valida', 'Usa il formato YYYY-MM-DD, es: 2026-10-24.'); return; }
     setSaving(true);
 
     let receipt_url: string | null  = null;
@@ -188,7 +189,20 @@ export default function AddExpenseScreen() {
       <TextInput style={styles.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
 
       <Text style={styles.label}>Data</Text>
-      <TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+      <TouchableOpacity style={[styles.input, styles.dateBtn]} onPress={() => setShowDatePicker(true)}>
+        <Text style={styles.dateBtnText}>{date}</Text>
+      </TouchableOpacity>
+      {showDatePicker && (
+        <DateTimePicker
+          value={new Date(date + 'T12:00:00')}
+          mode="date"
+          display="default"
+          onChange={(_, selected) => {
+            setShowDatePicker(false);
+            if (selected) setDate(selected.toISOString().split('T')[0]);
+          }}
+        />
+      )}
 
       <Text style={styles.label}>Categoria</Text>
       <View style={styles.categories}>
@@ -228,6 +242,8 @@ const styles = StyleSheet.create({
   catChipActive:        { backgroundColor: '#007AFF' },
   catText:              { fontSize: 14, color: '#444', textTransform: 'capitalize' },
   catTextActive:        { color: '#fff', fontWeight: '600' },
+  dateBtn:              { justifyContent: 'center' },
+  dateBtnText:          { fontSize: 16, color: '#1c1c1e' },
   saveBtn:              { marginTop: 28, backgroundColor: '#34C759', borderRadius: 12, padding: 16, alignItems: 'center' },
   saveBtnText:          { color: '#fff', fontSize: 17, fontWeight: '700' },
 });
