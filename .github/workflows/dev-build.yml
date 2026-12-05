@@ -34,6 +34,21 @@ jobs:
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.1.12297006"
 
+      - name: Configura Gradle Plugin Portal
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/plugin-repos.gradle << 'EOF'
+          beforeSettings { settings ->
+            settings.pluginManagement {
+              repositories {
+                gradlePluginPortal()
+                google()
+                mavenCentral()
+              }
+            }
+          }
+          EOF
+
       - name: Setup EAS
         uses: expo/expo-github-action@v8
         with:
