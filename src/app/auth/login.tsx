@@ -15,25 +15,21 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleCallbackUrl = async (url: string): Promise<void> => {
-    let userId: string;
     if (url.includes('#access_token=')) {
       const fragment = url.split('#')[1];
       const params = new URLSearchParams(fragment);
       const access_token  = params.get('access_token') ?? '';
       const refresh_token = params.get('refresh_token') ?? '';
-      if (!access_token) throw new Error('Token mancante');
+      if (!access_token) throw new Error('Token mancante nel callback URL');
       const { error: sessErr } = await supabase.auth.setSession({ access_token, refresh_token });
       if (sessErr) throw sessErr;
-      const { data: { user } } = await supabase.auth.getUser();
-      userId = user!.id;
-    } else {
-      const { data: authData, error: exchError } = await supabase.auth.exchangeCodeForSession(url);
+    } else if (url.includes('code=')) {
+      const { error: exchError } = await supabase.auth.exchangeCodeForSession(url);
       if (exchError) throw exchError;
-      userId = authData.session!.user.id;
+    } else {
+      throw new Error(`URL non riconosciuto: ${url.substring(0, 80)}`);
     }
-    const { data: profile } = await supabase
-      .from('profiles').select('id').eq('id', userId).maybeSingle();
-    router.replace(profile ? '/' : '/auth/profile-setup');
+    // la navigazione è gestita da _layout.tsx tramite onAuthStateChange
   };
 
   const signInWithGoogle = async () => {

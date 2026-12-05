@@ -42,6 +42,7 @@ export default function RootLayout() {
       <Stack.Screen name="trip/[id]"          options={{ title: 'Spese' }} />
       <Stack.Screen name="trip/add"           options={{ title: 'Nuova trasferta', presentation: 'modal' }} />
       <Stack.Screen name="expense/add"        options={{ title: 'Aggiungi spesa', presentation: 'modal' }} />
+      <Stack.Screen name="expense/edit"       options={{ title: 'Modifica spesa', presentation: 'modal' }} />
       <Stack.Screen name="export/[id]"        options={{ title: 'Esporta' }} />
       <Stack.Screen name="auth/login"         options={{ headerShown: false }} />
       <Stack.Screen name="auth/callback"      options={{ headerShown: false }} />
