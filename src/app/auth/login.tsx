@@ -14,8 +14,38 @@ export default function LoginScreen() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
+  const handleCallbackUrl = async (url: string): Promise<void> => {
+    let userId: string;
+    if (url.includes('#access_token=')) {
+      const fragment = url.split('#')[1];
+      const params = new URLSearchParams(fragment);
+      const access_token  = params.get('access_token') ?? '';
+      const refresh_token = params.get('refresh_token') ?? '';
+      if (!access_token) throw new Error('Token mancante');
+      const { error: sessErr } = await supabase.auth.setSession({ access_token, refresh_token });
+      if (sessErr) throw sessErr;
+      const { data: { user } } = await supabase.auth.getUser();
+      userId = user!.id;
+    } else {
+      const { data: authData, error: exchError } = await supabase.auth.exchangeCodeForSession(url);
+      if (exchError) throw exchError;
+      userId = authData.session!.user.id;
+    }
+    const { data: profile } = await supabase
+      .from('profiles').select('id').eq('id', userId).maybeSingle();
+    router.replace(profile ? '/' : '/auth/profile-setup');
+  };
+
   const signInWithGoogle = async () => {
     setLoading(true);
+    let deepLinkUrl: string | null = null;
+
+    // Ascolta il deep link PRIMA di aprire il browser — cattura anche
+    // i casi in cui il Custom Tab non chiude automaticamente su Android
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      if (url.includes('auth/callback')) deepLinkUrl = url;
+    });
+
     try {
       const redirectTo = Linking.createURL('/auth/callback');
       const { data, error } = await supabase.auth.signInWithOAuth({
@@ -25,35 +55,16 @@ export default function LoginScreen() {
       if (error) throw error;
 
       const result = await WebBrowser.openAuthSessionAsync(data.url!, redirectTo);
-      if (result.type !== 'success') return;
+      WebBrowser.dismissBrowser();
 
-      const url = result.url;
-      let userId: string;
+      const callbackUrl = result.type === 'success' ? result.url : deepLinkUrl;
+      if (!callbackUrl) return;
 
-      if (url.includes('#access_token=')) {
-        // implicit flow
-        const fragment = url.split('#')[1];
-        const params = new URLSearchParams(fragment);
-        const access_token  = params.get('access_token') ?? '';
-        const refresh_token = params.get('refresh_token') ?? '';
-        if (!access_token) throw new Error('Token mancante');
-        const { error: sessErr } = await supabase.auth.setSession({ access_token, refresh_token });
-        if (sessErr) throw sessErr;
-        const { data: { user } } = await supabase.auth.getUser();
-        userId = user!.id;
-      } else {
-        // PKCE flow
-        const { data: authData, error: exchError } = await supabase.auth.exchangeCodeForSession(url);
-        if (exchError) throw exchError;
-        userId = authData.session!.user.id;
-      }
-
-      const { data: profile } = await supabase
-        .from('profiles').select('id').eq('id', userId).maybeSingle();
-      router.replace(profile ? '/' : '/auth/profile-setup');
+      await handleCallbackUrl(callbackUrl);
     } catch (e: any) {
       Alert.alert('Errore', e.message ?? String(e));
     } finally {
+      subscription.remove();
       setLoading(false);
     }
   };

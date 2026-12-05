@@ -77,7 +77,7 @@ export default function TripsScreen() {
                   : `${trips.length} trasfert${trips.length === 1 ? 'a' : 'e'}`}
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <Text style={styles.empty}>Premi + per creare la prima trasferta.</Text>
