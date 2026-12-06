@@ -31,7 +31,8 @@ export default function SettingsScreen() {
     const { data: { user: authUser } } = await supabase.auth.getUser();
     setEmail(authUser?.email ?? '');
     const meta = authUser?.user_metadata ?? {};
-    setAvatarUrl(meta.avatar_url ?? meta.picture ?? null);
+    const googleData = authUser?.identities?.find(i => i.provider === 'google')?.identity_data ?? {};
+    setAvatarUrl(meta.avatar_url ?? meta.picture ?? googleData.avatar_url ?? googleData.picture ?? null);
     setLoading(false);
   }, []);
 
