@@ -57,7 +57,7 @@ export default function AddExpenseScreen() {
         body: JSON.stringify({
           contents: [{ parts: [
             { inline_data: { mime_type: 'image/jpeg', data: base64 } },
-            { text: 'Analizza questo scontrino. Rispondi SOLO con JSON: {"importo":"numero es 12.50","data":"YYYY-MM-DD o null","categoria":"pranzo|cena|trasporto|hotel|altro"}. Nessun testo aggiuntivo.' },
+            { text: 'Analizza questo scontrino. Rispondi SOLO con JSON: {"importo":"numero es 12.50","data":"YYYY-MM-DD o null","categoria":"pranzo|cena|trasporto|hotel|altro","note":"descrizione generica del tipo di spesa es Pranzo, Cena, Biglietto treno, Taxi, Pernottamento, o null"}. Nessun testo aggiuntivo.' },
           ]}],
           generationConfig: { temperature: 0.1 },
         }),
@@ -86,8 +86,9 @@ export default function AddExpenseScreen() {
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error('Risposta non valida');
       const parsed = JSON.parse(match[0]);
-      if (parsed.importo) setAmount(String(parsed.importo));
-      if (parsed.data)    setDate(parsed.data);
+      if (parsed.importo)  setAmount(String(parsed.importo));
+      if (parsed.data)     setDate(parsed.data);
+      if (parsed.nota || parsed.note) setNotes(parsed.nota ?? parsed.note);
       if (parsed.categoria && CATEGORIES.includes(parsed.categoria as Category))
         setCategory(parsed.categoria as Category);
     } catch (err: any) {
