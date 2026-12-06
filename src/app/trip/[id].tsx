@@ -25,11 +25,12 @@ export default function TripScreen() {
   const [exporting, setExporting] = useState(false);
   const [total, setTotal]       = useState(0);
   const [cognome, setCognome]   = useState('');
+  const [azienda, setAzienda]   = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     const user = await getUser();
-    if (user) setCognome(user.cognome);
+    if (user) { setCognome(user.cognome); setAzienda(user.azienda); }
     const [{ data: tripData }, { data: expData }] = await Promise.all([
       supabase.from('trips').select('*').eq('id', id).single(),
       supabase.from('expenses').select('*').eq('trip_id', id).order('date', { ascending: false }),
@@ -60,7 +61,14 @@ export default function TripScreen() {
 
   const generateExcel = async (): Promise<{ localPath: string; path: string; excel_url: string } | null> => {
     if (!trip) return null;
+    const header = [
+      { Data: `Dipendente: ${cognome}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
+      { Data: `Azienda: ${azienda}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
+      { Data: `Trasferta: ${trip.name}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
+      { Data: '', Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
+    ];
     const rows = [
+      ...header,
       ...expenses.map(e => ({
         Data: e.date,
         Categoria: e.category,
@@ -71,7 +79,7 @@ export default function TripScreen() {
       { Data: '', Categoria: 'TOTALE', 'Importo (€)': total.toFixed(2), Note: '', Scontrino: '' },
     ];
 
-    const ws       = XLSX.utils.json_to_sheet(rows);
+    const ws       = XLSX.utils.json_to_sheet(rows, { skipHeader: false });
     const wb       = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Spese');
     const base64   = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });

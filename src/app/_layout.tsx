@@ -7,24 +7,20 @@ export default function RootLayout() {
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
   useEffect(() => {
+    const getRedirect = async (session: { user: { id: string } } | null) => {
+      if (!session) return '/auth/login';
+      const { data: profile } = await supabase
+        .from('profiles').select('id, azienda').eq('id', session.user.id).maybeSingle();
+      if (!profile || !profile.azienda) return '/auth/profile-setup';
+      return '/';
+    };
+
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) {
-        setRedirectTo('/auth/login');
-      } else {
-        const { data: profile } = await supabase
-          .from('profiles').select('id').eq('id', session.user.id).maybeSingle();
-        setRedirectTo(profile ? '/' : '/auth/profile-setup');
-      }
+      setRedirectTo(await getRedirect(session));
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (!session) {
-        setRedirectTo('/auth/login');
-      } else {
-        const { data: profile } = await supabase
-          .from('profiles').select('id').eq('id', session.user.id).maybeSingle();
-        setRedirectTo(profile ? '/' : '/auth/profile-setup');
-      }
+      setRedirectTo(await getRedirect(session));
     });
 
     return () => subscription.unsubscribe();
