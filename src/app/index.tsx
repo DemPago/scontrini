@@ -10,9 +10,14 @@ import { getUser, ownerKey, UserProfile } from '../lib/user';
 export default function TripsScreen() {
   const router     = useRouter();
   const navigation = useNavigation();
-  const [trips, setTrips]   = useState<Trip[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [user, setUser]     = useState<UserProfile | null>(null);
+  const [allTrips, setAllTrips] = useState<Trip[]>([]);
+  const [loading, setLoading]   = useState(true);
+  const [user, setUser]         = useState<UserProfile | null>(null);
+  const [showClosed, setShowClosed] = useState(false);
+
+  const openTrips   = allTrips.filter(t => t.status === 'open');
+  const closedTrips = allTrips.filter(t => t.status === 'closed');
+  const trips       = showClosed ? allTrips : openTrips;
 
   useLayoutEffect(() => {
     if (!user) return;
@@ -36,7 +41,7 @@ export default function TripsScreen() {
       .eq('owner', owner)
       .order('created_at', { ascending: false });
     if (error) Alert.alert('Errore', error.message);
-    else setTrips(data ?? []);
+    else setAllTrips(data ?? []);
     setLoading(false);
   }, []);
 
@@ -72,25 +77,34 @@ export default function TripsScreen() {
             <View style={styles.greeting}>
               <Text style={styles.greetingHello}>Ciao, {user.nome} 👋</Text>
               <Text style={styles.greetingCount}>
-                {trips.length === 0
-                  ? 'Nessuna trasferta ancora'
-                  : `${trips.length} trasfert${trips.length === 1 ? 'a' : 'e'}`}
+                {openTrips.length === 0
+                  ? 'Nessuna trasferta aperta'
+                  : `${openTrips.length} aperta${openTrips.length === 1 ? '' : 'e'}${closedTrips.length > 0 ? `, ${closedTrips.length} chiusa${closedTrips.length === 1 ? '' : 'e'}` : ''}`}
               </Text>
+              {closedTrips.length > 0 && (
+                <TouchableOpacity style={styles.toggleBtn} onPress={() => setShowClosed(v => !v)}>
+                  <Text style={styles.toggleText}>
+                    {showClosed ? '🙈 Nascondi chiuse' : `🔒 Mostra chiuse (${closedTrips.length})`}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           ) : undefined
         }
         ListEmptyComponent={
-          <Text style={styles.empty}>Premi + per creare la prima trasferta.</Text>
+          <Text style={styles.empty}>
+            {showClosed ? 'Nessuna trasferta.' : 'Premi + per creare la prima trasferta.'}
+          </Text>
         }
         renderItem={({ item }) => (
           <TouchableOpacity
-            style={styles.card}
+            style={[styles.card, item.status === 'closed' && styles.cardClosed]}
             onPress={() => router.push({ pathname: '/trip/[id]', params: { id: item.id, name: item.name } })}
             onLongPress={() => deleteTrip(item)}
           >
             <Text style={styles.cardEmoji}>{item.status === 'closed' ? '🔒' : '✈️'}</Text>
             <View style={styles.cardBody}>
-              <Text style={styles.cardName}>{item.name}</Text>
+              <Text style={[styles.cardName, item.status === 'closed' && styles.cardNameClosed]}>{item.name}</Text>
               <Text style={styles.cardDate}>{item.created_at.split('T')[0]}</Text>
             </View>
             <Text style={styles.cardArrow}>›</Text>
@@ -106,20 +120,24 @@ export default function TripsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:     { flex: 1, backgroundColor: '#f2f2f7' },
-  center:        { flex: 1, justifyContent: 'center' },
-  greeting:      { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
-  greetingHello: { fontSize: 22, fontWeight: '700', color: '#1c1c1e' },
-  greetingCount: { fontSize: 13, color: '#8e8e93', marginTop: 2 },
-  avatar:        { width: 32, height: 32, borderRadius: 16, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center', marginRight: 4 },
-  avatarText:    { color: '#fff', fontSize: 12, fontWeight: '700' },
-  card:          { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 16, marginTop: 10, borderRadius: 12, padding: 16 },
-  cardEmoji:     { fontSize: 28, marginRight: 12 },
-  cardBody:      { flex: 1 },
-  cardName:      { fontSize: 16, fontWeight: '600' },
-  cardDate:      { fontSize: 12, color: '#888', marginTop: 2 },
-  cardArrow:     { fontSize: 22, color: '#ccc' },
-  empty:         { textAlign: 'center', color: '#aaa', marginTop: 60, lineHeight: 24 },
-  fab:           { position: 'absolute', bottom: 32, right: 20, width: 56, height: 56, borderRadius: 28, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
-  fabText:       { color: '#fff', fontSize: 26, lineHeight: 30 },
+  container:       { flex: 1, backgroundColor: '#f2f2f7' },
+  center:          { flex: 1, justifyContent: 'center' },
+  greeting:        { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
+  greetingHello:   { fontSize: 22, fontWeight: '700', color: '#1c1c1e' },
+  greetingCount:   { fontSize: 13, color: '#8e8e93', marginTop: 2 },
+  toggleBtn:       { marginTop: 10, alignSelf: 'flex-start', backgroundColor: '#e8e8ed', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  toggleText:      { fontSize: 13, color: '#3a3a3c', fontWeight: '500' },
+  avatar:          { width: 32, height: 32, borderRadius: 16, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center', marginRight: 4 },
+  avatarText:      { color: '#fff', fontSize: 12, fontWeight: '700' },
+  card:            { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 16, marginTop: 10, borderRadius: 12, padding: 16 },
+  cardClosed:      { opacity: 0.6 },
+  cardEmoji:       { fontSize: 28, marginRight: 12 },
+  cardBody:        { flex: 1 },
+  cardName:        { fontSize: 16, fontWeight: '600' },
+  cardNameClosed:  { color: '#888' },
+  cardDate:        { fontSize: 12, color: '#888', marginTop: 2 },
+  cardArrow:       { fontSize: 22, color: '#ccc' },
+  empty:           { textAlign: 'center', color: '#aaa', marginTop: 60, lineHeight: 24 },
+  fab:             { position: 'absolute', bottom: 32, right: 20, width: 56, height: 56, borderRadius: 28, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
+  fabText:         { color: '#fff', fontSize: 26, lineHeight: 30 },
 });
