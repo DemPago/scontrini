@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, Alert, ActivityIndicator, ScrollView,
+  StyleSheet, Alert, ActivityIndicator, ScrollView, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -14,9 +14,10 @@ export default function SettingsScreen() {
   const [cognome, setCognome] = useState('');
   const [azienda, setAzienda] = useState('');
   const [email, setEmail]     = useState('');
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving]   = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [editing, setEditing]   = useState(false);
+  const [saving, setSaving]     = useState(false);
+  const [loading, setLoading]   = useState(true);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,6 +30,8 @@ export default function SettingsScreen() {
     }
     const { data: { user: authUser } } = await supabase.auth.getUser();
     setEmail(authUser?.email ?? '');
+    const meta = authUser?.user_metadata ?? {};
+    setAvatarUrl(meta.avatar_url ?? meta.picture ?? null);
     setLoading(false);
   }, []);
 
@@ -68,9 +71,10 @@ export default function SettingsScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.avatarSection}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials}</Text>
-        </View>
+        {avatarUrl
+          ? <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
+          : <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
+        }
         <Text style={styles.fullName}>{user?.nome} {user?.cognome}</Text>
         <Text style={styles.emailText}>{email}</Text>
       </View>
@@ -150,6 +154,7 @@ const styles = StyleSheet.create({
   avatarSection:{ alignItems: 'center', paddingTop: 32, paddingBottom: 24 },
   avatar:       { width: 80, height: 80, borderRadius: 40, backgroundColor: '#007AFF',
                   alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  avatarImg:    { width: 80, height: 80, borderRadius: 40, marginBottom: 12 },
   avatarText:   { color: '#fff', fontSize: 28, fontWeight: '700' },
   fullName:     { fontSize: 20, fontWeight: '700', color: '#1C1C1E' },
   emailText:    { fontSize: 14, color: '#8E8E93', marginTop: 4 },
