@@ -44,12 +44,15 @@ export default function ExportScreen() {
         attachments.push(path);
       }
 
-      await MailComposer.composeAsync({
+      const result = await MailComposer.composeAsync({
         recipients: [toEmail.trim()],
         subject: `Note spese ${surname || 'Scontrini'} — ${name}`,
         body: `In allegato il riepilogo spese per "${name}".`,
         attachments,
       });
+      if (result.status === MailComposer.MailComposerStatus.SENT) {
+        Alert.alert('✅ Inviata!', 'La mail è stata inviata con successo.');
+      }
     } catch (err: any) {
       Alert.alert('Errore', err.message ?? String(err));
     } finally {

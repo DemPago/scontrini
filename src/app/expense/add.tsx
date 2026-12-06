@@ -187,7 +187,14 @@ export default function AddExpenseScreen() {
       </View>
 
       <Text style={styles.label}>Importo (€)</Text>
-      <TextInput style={styles.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+      <TextInput
+        style={styles.input}
+        value={amount}
+        onChangeText={v => setAmount(v.replace(',', '.'))}
+        onBlur={() => { const n = parseFloat(amount); if (!isNaN(n)) setAmount(n.toFixed(2)); }}
+        keyboardType="decimal-pad"
+        placeholder="0.00"
+      />
 
       <Text style={styles.label}>Data</Text>
       <TouchableOpacity style={[styles.input, styles.dateBtn]} onPress={() => setShowDatePicker(true)}>

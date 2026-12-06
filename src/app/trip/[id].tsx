@@ -205,7 +205,10 @@ export default function TripScreen() {
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.card}
-            onPress={() => !isClosed && router.push({ pathname: '/expense/edit', params: { expenseId: item.id, tripId: id, tripName: trip?.name } })}
+            onPress={() => {
+              if (isClosed) { Alert.alert('Trasferta chiusa', 'Riapri la trasferta per modificare le spese.'); return; }
+              router.push({ pathname: '/expense/edit', params: { expenseId: item.id, tripId: id, tripName: trip?.name } });
+            }}
             onLongPress={() => !isClosed && deleteExpense(item)}
           >
             <Text style={styles.cardEmoji}>{CATEGORY_EMOJI[item.category] ?? '📎'}</Text>
@@ -220,11 +223,18 @@ export default function TripScreen() {
       />
 
       {!isClosed && (
-        <View style={styles.fabs}>
+        <>
           {expenses.length > 0 && (
-            <TouchableOpacity style={[styles.fab, styles.fabExport]} onPress={exportOnly} disabled={exporting}>
-              {exporting ? <ActivityIndicator color="#fff" /> : <Text style={styles.fabText}>📤</Text>}
-            </TouchableOpacity>
+            <View style={styles.bottomBar}>
+              <TouchableOpacity style={styles.bottomBarBtn} onPress={exportOnly} disabled={exporting}>
+                {exporting ? <ActivityIndicator color="#007AFF" size="small" /> : <Text style={styles.bottomBarIcon}>📤</Text>}
+                <Text style={styles.bottomBarLabel}>Esporta</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.bottomBarBtn, styles.bottomBarBtnClose]} onPress={closeTrip} disabled={closing}>
+                {closing ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.bottomBarIcon}>🔒</Text>}
+                <Text style={[styles.bottomBarLabel, { color: '#fff' }]}>Chiudi</Text>
+              </TouchableOpacity>
+            </View>
           )}
           <TouchableOpacity
             style={styles.fab}
@@ -232,12 +242,7 @@ export default function TripScreen() {
           >
             <Text style={styles.fabText}>+</Text>
           </TouchableOpacity>
-          {expenses.length > 0 && (
-            <TouchableOpacity style={[styles.fab, styles.fabClose]} onPress={closeTrip} disabled={closing}>
-              {closing ? <ActivityIndicator color="#fff" /> : <Text style={styles.fabText}>🔒</Text>}
-            </TouchableOpacity>
-          )}
-        </View>
+        </>
       )}
 
       {isClosed && (
@@ -260,10 +265,10 @@ export default function TripScreen() {
 const styles = StyleSheet.create({
   container:         { flex: 1, backgroundColor: '#f2f2f7' },
   center:            { flex: 1, justifyContent: 'center' },
-  totalBanner:       { backgroundColor: '#007AFF', padding: 20, alignItems: 'center' },
+  totalBanner:       { backgroundColor: '#007AFF', paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center' },
   totalBannerClosed: { backgroundColor: '#8e8e93' },
-  totalLabel:        { color: 'rgba(255,255,255,0.8)', fontSize: 13 },
-  totalAmount:       { color: '#fff', fontSize: 34, fontWeight: '700', marginTop: 4 },
+  totalLabel:        { color: 'rgba(255,255,255,0.8)', fontSize: 12 },
+  totalAmount:       { color: '#fff', fontSize: 28, fontWeight: '700', marginTop: 2 },
   categoryRow:       { backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
   categoryRowContent:{ paddingHorizontal: 12, paddingVertical: 10, gap: 8, flexDirection: 'row' },
   categoryChip:      { alignItems: 'center', backgroundColor: '#f2f2f7', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
@@ -278,11 +283,13 @@ const styles = StyleSheet.create({
   cardNotes:         { fontSize: 12, color: '#aaa', marginTop: 2 },
   cardAmount:        { fontSize: 18, fontWeight: '700', color: '#007AFF' },
   empty:             { textAlign: 'center', color: '#aaa', marginTop: 60, lineHeight: 24 },
-  fabs:              { position: 'absolute', bottom: 32, right: 20, gap: 12 },
-  fab:               { width: 56, height: 56, borderRadius: 28, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
-  fabClose:          { backgroundColor: '#FF9500' },
-  fabExport:         { backgroundColor: '#5856D6' },
+  fab:               { position: 'absolute', bottom: 92, right: 20, width: 56, height: 56, borderRadius: 28, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 6 },
   fabText:           { color: '#fff', fontSize: 24, lineHeight: 28 },
+  bottomBar:         { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e5e5ea', paddingBottom: 16, paddingTop: 10 },
+  bottomBarBtn:      { flex: 1, alignItems: 'center', paddingVertical: 6 },
+  bottomBarBtnClose: { backgroundColor: '#FF9500', borderRadius: 10, marginRight: 16, marginBottom: 0 },
+  bottomBarIcon:     { fontSize: 22 },
+  bottomBarLabel:    { fontSize: 11, color: '#8e8e93', marginTop: 2, fontWeight: '500' },
   closedActions:     { gap: 10, margin: 16 },
   exportBar:         { backgroundColor: '#34C759', borderRadius: 12, padding: 16, alignItems: 'center' },
   exportBarText:     { color: '#fff', fontSize: 16, fontWeight: '700' },

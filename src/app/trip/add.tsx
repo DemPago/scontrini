@@ -60,7 +60,15 @@ export default function NewTripScreen() {
       <TextInput style={styles.input} value={location} onChangeText={setLocation} placeholder="Es: Torino" autoFocus />
 
       <Text style={styles.label}>Anno *</Text>
-      <TextInput style={styles.input} value={year} onChangeText={setYear} keyboardType="number-pad" placeholder="2026" maxLength={4} />
+      <View style={styles.yearRow}>
+        <TouchableOpacity style={styles.yearBtn} onPress={() => setYear(String(Number(year) - 1))}>
+          <Text style={styles.yearBtnText}>−</Text>
+        </TouchableOpacity>
+        <Text style={styles.yearValue}>{year}</Text>
+        <TouchableOpacity style={styles.yearBtn} onPress={() => setYear(String(Number(year) + 1))}>
+          <Text style={styles.yearBtnText}>+</Text>
+        </TouchableOpacity>
+      </View>
 
       <Text style={styles.label}>Mese *</Text>
       <View style={styles.months}>
@@ -103,6 +111,10 @@ const styles = StyleSheet.create({
   previewBox:      { marginTop: 24, backgroundColor: '#e8f4fd', borderRadius: 10, padding: 14 },
   previewLabel:    { fontSize: 12, color: '#555', marginBottom: 4 },
   previewName:     { fontSize: 14, fontWeight: '600', color: '#007AFF' },
+  yearRow:         { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 10, overflow: 'hidden' },
+  yearBtn:         { width: 52, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e8e8ed' },
+  yearBtnText:     { fontSize: 24, color: '#007AFF', fontWeight: '400', lineHeight: 28 },
+  yearValue:       { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '600', color: '#1c1c1e' },
   btn:             { marginTop: 28, backgroundColor: '#007AFF', borderRadius: 12, padding: 16, alignItems: 'center' },
   btnText:         { color: '#fff', fontSize: 17, fontWeight: '700' },
 });
