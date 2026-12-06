@@ -175,16 +175,24 @@ export default function TripScreen() {
   const header = (
     <>
       <View style={[styles.totalBanner, isClosed && styles.totalBannerClosed]}>
-        <Text style={styles.totalLabel}>{isClosed ? '🔒 Trasferta chiusa' : 'Totale trasferta'}</Text>
-        <Text style={styles.totalAmount}>€{total.toFixed(2)}</Text>
+        <View style={styles.totalRow}>
+          <View>
+            <Text style={styles.totalLabel}>{isClosed ? '🔒 Chiusa' : '✈️ In corso'}</Text>
+            <Text style={styles.totalAmount}>€{total.toFixed(2)}</Text>
+          </View>
+          <View style={styles.totalCountBox}>
+            <Text style={styles.totalCountNum}>{expenses.length}</Text>
+            <Text style={styles.totalCountLabel}>{expenses.length === 1 ? 'spesa' : 'spese'}</Text>
+          </View>
+        </View>
       </View>
       {categoryTotals.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryRow} contentContainerStyle={styles.categoryRowContent}>
           {categoryTotals.map(({ cat, total: t }) => (
             <View key={cat} style={styles.categoryChip}>
               <Text style={styles.categoryEmoji}>{CATEGORY_EMOJI[cat] ?? '📎'}</Text>
-              <Text style={styles.categoryName}>{cat}</Text>
               <Text style={styles.categoryAmount}>€{t.toFixed(2)}</Text>
+              <Text style={styles.categoryName}>{cat}</Text>
             </View>
           ))}
         </ScrollView>
@@ -263,36 +271,43 @@ export default function TripScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:         { flex: 1, backgroundColor: '#f2f2f7' },
+  container:         { flex: 1, backgroundColor: '#F2F2F7' },
   center:            { flex: 1, justifyContent: 'center' },
-  totalBanner:       { backgroundColor: '#007AFF', paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center' },
-  totalBannerClosed: { backgroundColor: '#8e8e93' },
-  totalLabel:        { color: 'rgba(255,255,255,0.8)', fontSize: 12 },
-  totalAmount:       { color: '#fff', fontSize: 28, fontWeight: '700', marginTop: 2 },
-  categoryRow:       { backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  categoryRowContent:{ paddingHorizontal: 12, paddingVertical: 10, gap: 8, flexDirection: 'row' },
-  categoryChip:      { alignItems: 'center', backgroundColor: '#f2f2f7', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  categoryEmoji:     { fontSize: 18 },
-  categoryName:      { fontSize: 11, color: '#8e8e93', marginTop: 2, textTransform: 'capitalize' },
-  categoryAmount:    { fontSize: 13, fontWeight: '700', color: '#1c1c1e', marginTop: 1 },
-  card:              { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 16, marginTop: 10, borderRadius: 12, padding: 14 },
-  cardEmoji:         { fontSize: 28, marginRight: 12 },
+  totalBanner:       { backgroundColor: '#007AFF', paddingVertical: 18, paddingHorizontal: 20 },
+  totalBannerClosed: { backgroundColor: '#636366' },
+  totalRow:          { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  totalLabel:        { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '500', marginBottom: 2 },
+  totalAmount:       { color: '#fff', fontSize: 32, fontWeight: '700', letterSpacing: -0.5 },
+  totalCountBox:     { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  totalCountNum:     { color: '#fff', fontSize: 22, fontWeight: '700' },
+  totalCountLabel:   { color: 'rgba(255,255,255,0.75)', fontSize: 11, marginTop: 1 },
+  categoryRow:       { backgroundColor: '#fff', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E5E5EA' },
+  categoryRowContent:{ paddingHorizontal: 14, paddingVertical: 12, gap: 10, flexDirection: 'row' },
+  categoryChip:      { alignItems: 'center', backgroundColor: '#F2F2F7', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, minWidth: 72 },
+  categoryEmoji:     { fontSize: 20 },
+  categoryName:      { fontSize: 10, color: '#8E8E93', marginTop: 3, textTransform: 'capitalize', fontWeight: '500' },
+  categoryAmount:    { fontSize: 13, fontWeight: '700', color: '#1C1C1E', marginTop: 2 },
+  card:              { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 16, marginTop: 10, borderRadius: 14, padding: 14,
+                       shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2 },
+  cardEmoji:         { fontSize: 26, marginRight: 12 },
   cardBody:          { flex: 1 },
-  cardCategory:      { fontSize: 15, fontWeight: '600', textTransform: 'capitalize' },
-  cardDate:          { fontSize: 12, color: '#888', marginTop: 2 },
-  cardNotes:         { fontSize: 12, color: '#aaa', marginTop: 2 },
-  cardAmount:        { fontSize: 18, fontWeight: '700', color: '#007AFF' },
-  empty:             { textAlign: 'center', color: '#aaa', marginTop: 60, lineHeight: 24 },
-  fab:               { position: 'absolute', bottom: 92, right: 20, width: 56, height: 56, borderRadius: 28, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 6 },
-  fabText:           { color: '#fff', fontSize: 24, lineHeight: 28 },
-  bottomBar:         { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e5e5ea', paddingBottom: 16, paddingTop: 10 },
-  bottomBarBtn:      { flex: 1, alignItems: 'center', paddingVertical: 6 },
-  bottomBarBtnClose: { backgroundColor: '#FF9500', borderRadius: 10, marginRight: 16, marginBottom: 0 },
-  bottomBarIcon:     { fontSize: 22 },
-  bottomBarLabel:    { fontSize: 11, color: '#8e8e93', marginTop: 2, fontWeight: '500' },
+  cardCategory:      { fontSize: 15, fontWeight: '600', color: '#1C1C1E', textTransform: 'capitalize' },
+  cardDate:          { fontSize: 12, color: '#8E8E93', marginTop: 2 },
+  cardNotes:         { fontSize: 12, color: '#AEAEB2', marginTop: 2 },
+  cardAmount:        { fontSize: 17, fontWeight: '700', color: '#007AFF' },
+  empty:             { textAlign: 'center', color: '#C7C7CC', marginTop: 60, lineHeight: 24, fontSize: 15 },
+  fab:               { position: 'absolute', bottom: 92, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center',
+                       shadowColor: '#007AFF', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  fabText:           { color: '#fff', fontSize: 26, lineHeight: 30 },
+  bottomBar:         { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E5E5EA', paddingBottom: 20, paddingTop: 10, paddingHorizontal: 16, gap: 12 },
+  bottomBarBtn:      { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: '#F2F2F7' },
+  bottomBarBtnClose: { backgroundColor: '#FF9500' },
+  bottomBarIcon:     { fontSize: 20 },
+  bottomBarLabel:    { fontSize: 12, color: '#3A3A3C', marginTop: 3, fontWeight: '600' },
   closedActions:     { gap: 10, margin: 16 },
-  exportBar:         { backgroundColor: '#34C759', borderRadius: 12, padding: 16, alignItems: 'center' },
+  exportBar:         { backgroundColor: '#34C759', borderRadius: 14, padding: 16, alignItems: 'center',
+                       shadowColor: '#34C759', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   exportBarText:     { color: '#fff', fontSize: 16, fontWeight: '700' },
-  reopenBar:         { backgroundColor: '#FF9500', borderRadius: 12, padding: 14, alignItems: 'center' },
-  reopenBarText:     { color: '#fff', fontSize: 15, fontWeight: '600' },
+  reopenBar:         { backgroundColor: '#fff', borderRadius: 14, padding: 14, alignItems: 'center', borderWidth: 1.5, borderColor: '#FF9500' },
+  reopenBarText:     { color: '#FF9500', fontSize: 15, fontWeight: '700' },
 });

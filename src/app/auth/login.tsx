@@ -67,11 +67,14 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.inner}>
+      <View style={styles.hero}>
         <Text style={styles.logo}>🧾</Text>
         <Text style={styles.title}>Scontrini</Text>
-        <Text style={styles.sub}>Accedi per gestire le tue note spese</Text>
-
+        <Text style={styles.heroSub}>Note spese in un tap</Text>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Accedi al tuo account</Text>
+        <Text style={styles.sub}>Usa il tuo account Google per gestire le trasferte e le note spese.</Text>
         <TouchableOpacity style={[styles.googleBtn, loading && styles.googleBtnDisabled]} onPress={signInWithGoogle} disabled={loading} activeOpacity={0.85}>
           {loading
             ? <ActivityIndicator color="#444" size="small" />
@@ -94,18 +97,19 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:        { flex: 1, backgroundColor: '#f2f2f7' },
-  inner:            { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  logo:             { fontSize: 64, marginBottom: 8 },
-  title:            { fontSize: 30, fontWeight: '700', marginBottom: 8 },
-  sub:              { fontSize: 15, color: '#666', textAlign: 'center', marginBottom: 48, lineHeight: 22 },
-  googleBtn:        { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
-                      borderRadius: 12, paddingVertical: 14, paddingHorizontal: 20, gap: 10,
-                      borderWidth: 1, borderColor: '#ddd',
-                      shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
-                      elevation: 2, minWidth: 240, justifyContent: 'center' },
+  container:        { flex: 1, backgroundColor: '#007AFF' },
+  hero:             { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  logo:             { fontSize: 72, marginBottom: 10 },
+  title:            { fontSize: 36, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
+  heroSub:          { fontSize: 16, color: 'rgba(255,255,255,0.75)', marginTop: 6, fontWeight: '500' },
+  card:             { backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 32, paddingBottom: 48 },
+  cardTitle:        { fontSize: 20, fontWeight: '700', color: '#1C1C1E', marginBottom: 8 },
+  sub:              { fontSize: 14, color: '#8E8E93', lineHeight: 20, marginBottom: 28 },
+  googleBtn:        { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F2F2F7',
+                      borderRadius: 14, paddingVertical: 15, paddingHorizontal: 20, gap: 10,
+                      justifyContent: 'center' },
   googleBtnDisabled:{ opacity: 0.6 },
   googleLogo:       { flexDirection: 'row' },
-  g:                { fontSize: 16, fontWeight: '700' },
-  googleText:       { fontSize: 16, fontWeight: '600', color: '#3c4043', letterSpacing: 0.2 },
+  g:                { fontSize: 17, fontWeight: '700' },
+  googleText:       { fontSize: 16, fontWeight: '600', color: '#1C1C1E', letterSpacing: 0.1 },
 });
