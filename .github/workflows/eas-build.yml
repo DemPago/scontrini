@@ -46,8 +46,9 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build AAB (production)
-        # EXPO_PUBLIC_GEMINI_API_KEY deve essere configurata in EAS:
-        # expo.dev → progetto → Environment Variables → aggiungi come Secret
+        # Variabili d'ambiente configurate su expo.dev → Environment Variables:
+        # EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY (Plain text)
+        # La chiave Gemini è server-side nella Edge Function, non serve qui.
         run: eas build --platform android --profile production --non-interactive
 
       - name: Submit al Play Store (internal track)
