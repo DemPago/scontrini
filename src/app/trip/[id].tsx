@@ -3,14 +3,16 @@ import {
   View, Text, FlatList, TouchableOpacity, ScrollView,
   StyleSheet, Alert, ActivityIndicator, RefreshControl,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import * as XLSX from 'xlsx';
 import * as FileSystem from 'expo-file-system/legacy';
 import { supabase, Expense, Trip, CATEGORIES, tripFileName } from '../../lib/supabase';
 import { getUser, ownerKey } from '../../lib/user';
 
-const CATEGORY_EMOJI: Record<string, string> = {
-  pranzo: '🍝', cena: '🍷', trasporto: '🚆', hotel: '🏨', altro: '📎',
+const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+  pranzo: 'restaurant-outline', cena: 'wine-outline', trasporto: 'train-outline',
+  hotel: 'bed-outline', altro: 'receipt-outline',
 };
 
 export default function TripScreen() {
@@ -177,7 +179,7 @@ export default function TripScreen() {
       <View style={[styles.totalBanner, isClosed && styles.totalBannerClosed]}>
         <View style={styles.totalRow}>
           <View>
-            <Text style={styles.totalLabel}>{isClosed ? '🔒 Chiusa' : '✈️ In corso'}</Text>
+            <Text style={styles.totalLabel}>{isClosed ? 'Chiusa' : 'In corso'}</Text>
             <Text style={styles.totalAmount}>€{total.toFixed(2)}</Text>
           </View>
           <View style={styles.totalCountBox}>
@@ -190,7 +192,7 @@ export default function TripScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryRow} contentContainerStyle={styles.categoryRowContent}>
           {categoryTotals.map(({ cat, total: t }) => (
             <View key={cat} style={styles.categoryChip}>
-              <Text style={styles.categoryEmoji}>{CATEGORY_EMOJI[cat] ?? '📎'}</Text>
+              <Ionicons name={CATEGORY_ICON[cat] ?? 'receipt-outline'} size={18} color="#007AFF" />
               <Text style={styles.categoryAmount}>€{t.toFixed(2)}</Text>
               <Text style={styles.categoryName}>{cat}</Text>
             </View>
@@ -219,11 +221,12 @@ export default function TripScreen() {
             }}
             onLongPress={() => !isClosed && deleteExpense(item)}
           >
-            <Text style={styles.cardEmoji}>{CATEGORY_EMOJI[item.category] ?? '📎'}</Text>
+            <View style={styles.cardIconWrap}>
+              <Ionicons name={CATEGORY_ICON[item.category] ?? 'receipt-outline'} size={20} color="#007AFF" />
+            </View>
             <View style={styles.cardBody}>
               <Text style={styles.cardCategory}>{item.category}</Text>
-              <Text style={styles.cardDate}>{item.date}</Text>
-              {item.notes ? <Text style={styles.cardNotes} numberOfLines={1}>{item.notes}</Text> : null}
+              <Text style={styles.cardDate}>{item.date}{item.notes ? ` · ${item.notes}` : ''}</Text>
             </View>
             <Text style={styles.cardAmount}>€{Number(item.amount).toFixed(2)}</Text>
           </TouchableOpacity>
@@ -235,11 +238,11 @@ export default function TripScreen() {
           {expenses.length > 0 && (
             <View style={styles.bottomBar}>
               <TouchableOpacity style={styles.bottomBarBtn} onPress={exportOnly} disabled={exporting}>
-                {exporting ? <ActivityIndicator color="#007AFF" size="small" /> : <Text style={styles.bottomBarIcon}>📤</Text>}
+                {exporting ? <ActivityIndicator color="#007AFF" size="small" /> : <Ionicons name="share-outline" size={22} color="#007AFF" />}
                 <Text style={styles.bottomBarLabel}>Esporta</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.bottomBarBtn, styles.bottomBarBtnClose]} onPress={closeTrip} disabled={closing}>
-                {closing ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.bottomBarIcon}>🔒</Text>}
+                {closing ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="lock-closed-outline" size={22} color="#fff" />}
                 <Text style={[styles.bottomBarLabel, { color: '#fff' }]}>Chiudi</Text>
               </TouchableOpacity>
             </View>
@@ -259,10 +262,12 @@ export default function TripScreen() {
             style={styles.exportBar}
             onPress={() => router.push({ pathname: '/export/[id]', params: { id, name: trip!.name, excelUrl: trip!.excel_url!, surname: cognome } })}
           >
-            <Text style={styles.exportBarText}>📤 Invia Excel via mail</Text>
+            <Ionicons name="share-outline" size={20} color="#fff" />
+            <Text style={styles.exportBarText}>Invia Excel via mail</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.reopenBar} onPress={reopenTrip}>
-            <Text style={styles.reopenBarText}>🔓 Riapri trasferta</Text>
+            <Ionicons name="lock-open-outline" size={20} color="#007AFF" />
+            <Text style={styles.reopenBarText}>Riapri trasferta</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -289,7 +294,8 @@ const styles = StyleSheet.create({
   categoryAmount:    { fontSize: 13, fontWeight: '700', color: '#1C1C1E', marginTop: 2 },
   card:              { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 16, marginTop: 10, borderRadius: 14, padding: 14,
                        shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2 },
-  cardEmoji:         { fontSize: 26, marginRight: 12 },
+  cardIconWrap:      { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EAF2FF',
+                       alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   cardBody:          { flex: 1 },
   cardCategory:      { fontSize: 15, fontWeight: '600', color: '#1C1C1E', textTransform: 'capitalize' },
   cardDate:          { fontSize: 12, color: '#8E8E93', marginTop: 2 },
@@ -305,9 +311,12 @@ const styles = StyleSheet.create({
   bottomBarIcon:     { fontSize: 20 },
   bottomBarLabel:    { fontSize: 12, color: '#3A3A3C', marginTop: 3, fontWeight: '600' },
   closedActions:     { gap: 10, margin: 16 },
-  exportBar:         { backgroundColor: '#34C759', borderRadius: 14, padding: 16, alignItems: 'center',
-                       shadowColor: '#34C759', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  exportBar:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                       backgroundColor: '#007AFF', borderRadius: 14, padding: 16,
+                       shadowColor: '#007AFF', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   exportBarText:     { color: '#fff', fontSize: 16, fontWeight: '700' },
-  reopenBar:         { backgroundColor: '#fff', borderRadius: 14, padding: 14, alignItems: 'center', borderWidth: 1.5, borderColor: '#FF9500' },
-  reopenBarText:     { color: '#FF9500', fontSize: 15, fontWeight: '700' },
+  reopenBar:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                       backgroundColor: '#fff', borderRadius: 14, padding: 14,
+                       borderWidth: 1.5, borderColor: '#007AFF' },
+  reopenBarText:     { color: '#007AFF', fontSize: 15, fontWeight: '600' },
 });

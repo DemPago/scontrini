@@ -3,6 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ScrollView, Alert, ActivityIndicator, Image,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -163,13 +164,16 @@ export default function AddExpenseScreen() {
         }
         <View style={styles.photoButtons}>
           <TouchableOpacity style={styles.photoBtn} onPress={() => pickImage(true)}>
-            <Text style={styles.photoBtnText}>📷 Fotocamera</Text>
+            <Ionicons name="camera-outline" size={16} color="#fff" />
+            <Text style={styles.photoBtnText}>Fotocamera</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.photoBtn, { marginTop: 8 }]} onPress={() => pickImage(false)}>
-            <Text style={styles.photoBtnText}>🖼 Galleria</Text>
+            <Ionicons name="image-outline" size={16} color="#fff" />
+            <Text style={styles.photoBtnText}>Galleria</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.photoBtn, { marginTop: 8 }]} onPress={pickDocument}>
-            <Text style={styles.photoBtnText}>📎 Documento</Text>
+            <Ionicons name="attach-outline" size={16} color="#fff" />
+            <Text style={styles.photoBtnText}>Documento</Text>
           </TouchableOpacity>
           {attachmentUri && !attachmentName && (
             <TouchableOpacity
@@ -179,7 +183,7 @@ export default function AddExpenseScreen() {
             >
               {analyzing
                 ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={styles.photoBtnText}>🤖 Analizza</Text>
+                : <><Ionicons name="sparkles-outline" size={16} color="#fff" /><Text style={styles.photoBtnText}>Analizza AI</Text></>
               }
             </TouchableOpacity>
           )}
@@ -240,9 +244,9 @@ const styles = StyleSheet.create({
   photoPlaceholderText: { color: '#999', fontSize: 11, textAlign: 'center', paddingHorizontal: 4 },
   docIcon:              { fontSize: 28, marginBottom: 4 },
   photoButtons:         { flex: 1, justifyContent: 'center' },
-  photoBtn:             { backgroundColor: '#007AFF', borderRadius: 8, padding: 10, alignItems: 'center' },
-  photoBtnAI:           { backgroundColor: '#8e44ad' },
-  photoBtnText:         { color: '#fff', fontWeight: '600' },
+  photoBtn:             { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#007AFF', borderRadius: 8, padding: 10, justifyContent: 'center' },
+  photoBtnAI:           { backgroundColor: '#5856D6' },
+  photoBtnText:         { color: '#fff', fontWeight: '600', fontSize: 13 },
   label:                { fontSize: 13, color: '#666', marginBottom: 6, marginTop: 14 },
   input:                { backgroundColor: '#fff', borderRadius: 10, padding: 12, fontSize: 16 },
   categories:           { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

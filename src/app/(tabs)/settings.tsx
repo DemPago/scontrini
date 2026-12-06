@@ -1,0 +1,173 @@
+import React, { useCallback, useState } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity,
+  StyleSheet, Alert, ActivityIndicator, ScrollView,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
+import { supabase } from '../../lib/supabase';
+import { getUser, UserProfile } from '../../lib/user';
+
+export default function SettingsScreen() {
+  const [user, setUser]       = useState<UserProfile | null>(null);
+  const [nome, setNome]       = useState('');
+  const [cognome, setCognome] = useState('');
+  const [azienda, setAzienda] = useState('');
+  const [email, setEmail]     = useState('');
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving]   = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const u = await getUser();
+    if (u) {
+      setUser(u);
+      setNome(u.nome);
+      setCognome(u.cognome);
+      setAzienda(u.azienda ?? '');
+    }
+    const { data: { user: authUser } } = await supabase.auth.getUser();
+    setEmail(authUser?.email ?? '');
+    setLoading(false);
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const save = async () => {
+    if (!nome.trim() || !cognome.trim() || !azienda.trim()) {
+      Alert.alert('Campi mancanti', 'Compila tutti i campi.');
+      return;
+    }
+    setSaving(true);
+    const { data: { user: authUser } } = await supabase.auth.getUser();
+    const { error } = await supabase.from('profiles').upsert({
+      id: authUser!.id,
+      email,
+      nome: nome.trim(),
+      cognome: cognome.trim(),
+      azienda: azienda.trim(),
+    });
+    setSaving(false);
+    if (error) { Alert.alert('Errore', error.message); return; }
+    setEditing(false);
+    load();
+  };
+
+  const logout = () => {
+    Alert.alert('Esci', 'Vuoi uscire dall\'account?', [
+      { text: 'Annulla', style: 'cancel' },
+      { text: 'Esci', style: 'destructive', onPress: () => supabase.auth.signOut() },
+    ]);
+  };
+
+  if (loading) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
+
+  const initials = user ? `${user.nome[0] ?? ''}${user.cognome[0] ?? ''}`.toUpperCase() : '?';
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <View style={styles.avatarSection}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initials}</Text>
+        </View>
+        <Text style={styles.fullName}>{user?.nome} {user?.cognome}</Text>
+        <Text style={styles.emailText}>{email}</Text>
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Profilo</Text>
+          {!editing && (
+            <TouchableOpacity onPress={() => setEditing(true)}>
+              <Text style={styles.editBtn}>Modifica</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <Row label="Nome" value={nome} editing={editing} onChangeText={setNome} />
+          <Divider />
+          <Row label="Cognome" value={cognome} editing={editing} onChangeText={setCognome} />
+          <Divider />
+          <Row label="Azienda" value={azienda} editing={editing} onChangeText={setAzienda} />
+        </View>
+
+        {editing && (
+          <View style={styles.editActions}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => { setEditing(false); load(); }}>
+              <Text style={styles.cancelBtnText}>Annulla</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.saveBtn} onPress={save} disabled={saving}>
+              {saving
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={styles.saveBtnText}>Salva</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
+          <Ionicons name="log-out-outline" size={20} color="#FF3B30" />
+          <Text style={styles.logoutText}>Esci dall'account</Text>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+}
+
+function Row({ label, value, editing, onChangeText }: {
+  label: string; value: string; editing: boolean; onChangeText: (v: string) => void;
+}) {
+  return (
+    <View style={rowStyles.row}>
+      <Text style={rowStyles.label}>{label}</Text>
+      {editing
+        ? <TextInput style={rowStyles.input} value={value} onChangeText={onChangeText} placeholder={label} />
+        : <Text style={rowStyles.value}>{value || '—'}</Text>
+      }
+    </View>
+  );
+}
+
+function Divider() {
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: '#E5E5EA', marginLeft: 16 }} />;
+}
+
+const rowStyles = StyleSheet.create({
+  row:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
+  label: { fontSize: 15, color: '#1C1C1E', width: 80 },
+  value: { flex: 1, fontSize: 15, color: '#8E8E93', textAlign: 'right' },
+  input: { flex: 1, fontSize: 15, color: '#1C1C1E', textAlign: 'right' },
+});
+
+const styles = StyleSheet.create({
+  container:    { flex: 1, backgroundColor: '#F2F2F7' },
+  center:       { flex: 1, justifyContent: 'center' },
+  content:      { paddingBottom: 40 },
+  avatarSection:{ alignItems: 'center', paddingTop: 32, paddingBottom: 24 },
+  avatar:       { width: 80, height: 80, borderRadius: 40, backgroundColor: '#007AFF',
+                  alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  avatarText:   { color: '#fff', fontSize: 28, fontWeight: '700' },
+  fullName:     { fontSize: 20, fontWeight: '700', color: '#1C1C1E' },
+  emailText:    { fontSize: 14, color: '#8E8E93', marginTop: 4 },
+  section:      { marginTop: 24, paddingHorizontal: 16 },
+  sectionHeader:{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  sectionTitle: { fontSize: 13, fontWeight: '600', color: '#8E8E93', textTransform: 'uppercase', letterSpacing: 0.5 },
+  editBtn:      { fontSize: 15, color: '#007AFF', fontWeight: '500' },
+  card:         { backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden',
+                  shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
+  editActions:  { flexDirection: 'row', gap: 10, marginTop: 12 },
+  cancelBtn:    { flex: 1, backgroundColor: '#E5E5EA', borderRadius: 12, padding: 14, alignItems: 'center' },
+  cancelBtnText:{ fontSize: 15, fontWeight: '600', color: '#3A3A3C' },
+  saveBtn:      { flex: 1, backgroundColor: '#007AFF', borderRadius: 12, padding: 14, alignItems: 'center' },
+  saveBtnText:  { fontSize: 15, fontWeight: '700', color: '#fff' },
+  logoutBtn:    { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12,
+                  padding: 16, gap: 10,
+                  shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
+  logoutText:   { fontSize: 15, fontWeight: '600', color: '#FF3B30' },
+});
