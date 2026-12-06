@@ -81,7 +81,7 @@ export default function TripsScreen() {
               <Text style={styles.greetingHello}>Ciao, {user.nome} 👋</Text>
               <Text style={styles.greetingCount}>
                 {openTrips.length === 0 ? 'Nessuna trasferta aperta'
-                  : `${openTrips.length} aperta${openTrips.length === 1 ? '' : 'e'}${closedTrips.length > 0 ? ` · ${closedTrips.length} chiusa${closedTrips.length === 1 ? '' : 'e'}` : ''}`}
+                  : `${openTrips.length} ${openTrips.length === 1 ? 'aperta' : 'aperte'}${closedTrips.length > 0 ? ` · ${closedTrips.length} ${closedTrips.length === 1 ? 'chiusa' : 'chiuse'}` : ''}`}
               </Text>
             </View>
             {closedTrips.length > 0 && (
