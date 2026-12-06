@@ -69,6 +69,15 @@ export default function TripScreen() {
       { Data: `Trasferta: ${trip.name}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
       { Data: '', Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
     ];
+    const signedUrls: Record<string, string> = {};
+    await Promise.all(expenses.map(async (e) => {
+      if (e.receipt_path) {
+        const { data } = await supabase.storage
+          .from('receipts').createSignedUrl(e.receipt_path, 7 * 24 * 3600);
+        if (data?.signedUrl) signedUrls[e.id] = data.signedUrl;
+      }
+    }));
+
     const rows = [
       ...header,
       ...expenses.map(e => ({
@@ -76,7 +85,7 @@ export default function TripScreen() {
         Categoria: e.category,
         'Importo (€)': Number(e.amount).toFixed(2),
         Note: e.notes,
-        Scontrino: e.receipt_url ?? '',
+        Scontrino: signedUrls[e.id] ?? '',
       })),
       { Data: '', Categoria: 'TOTALE', 'Importo (€)': total.toFixed(2), Note: '', Scontrino: '' },
     ];

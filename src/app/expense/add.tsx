@@ -12,8 +12,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase, Category, CATEGORIES } from '../../lib/supabase';
 import { getUser, ownerKey } from '../../lib/user';
 
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.EXPO_PUBLIC_GEMINI_API_KEY}`;
-
 export default function AddExpenseScreen() {
   const router = useRouter();
   const { tripId, tripName } = useLocalSearchParams<{ tripId: string; tripName: string }>();
@@ -52,38 +50,15 @@ export default function AddExpenseScreen() {
       const base64 = await FileSystem.readAsStringAsync(attachmentUri, {
         encoding: FileSystem.EncodingType.Base64,
       });
-      const res = await fetch(GEMINI_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [
-            { inline_data: { mime_type: 'image/jpeg', data: base64 } },
-            { text: 'Analizza questo scontrino. Rispondi SOLO con JSON: {"importo":"numero es 12.50","data":"YYYY-MM-DD o null","categoria":"pranzo|cena|trasporto|hotel|altro","note":"descrizione generica del tipo di spesa es Pranzo, Cena, Biglietto treno, Taxi, Pernottamento, o null"}. Nessun testo aggiuntivo.' },
-          ]}],
-          generationConfig: { temperature: 0.1 },
-        }),
+      const { data: res, error } = await supabase.functions.invoke('analyze-receipt', {
+        body: { base64, mimeType: 'image/jpeg' },
       });
-      if ([429, 402, 403].includes(res.status)) {
-        Alert.alert(
-          'Limite AI raggiunto',
-          "Hai esaurito le richieste gratuite per oggi.\nPuoi continuare a usare l'app normalmente.\nRiprova domani per l'AI. 🤖"
-        );
+      if (error) throw error;
+      if ([429, 402, 403].includes(res?.status ?? 0)) {
+        Alert.alert('Limite AI raggiunto', "Hai esaurito le richieste gratuite per oggi.\nRiprova domani per l'AI.");
         return;
       }
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        const errMsg = errBody?.error?.message ?? '';
-        if (/quota|limit|exhausted|billing|payment/i.test(errMsg)) {
-          Alert.alert(
-            'Limite AI raggiunto',
-            "Hai esaurito le richieste gratuite per oggi.\nPuoi continuare a usare l'app normalmente.\nRiprova domani per l'AI. 🤖"
-          );
-          return;
-        }
-        throw new Error(`Errore API ${res.status}`);
-      }
-      const json = await res.json();
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+      const text = res?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error('Risposta non valida');
       const parsed = JSON.parse(match[0]);
@@ -111,7 +86,6 @@ export default function AddExpenseScreen() {
     if (!amount || isNaN(parseFloat(amount))) { Alert.alert('Importo mancante', 'Inserisci un importo valido.'); return; }
     setSaving(true);
 
-    let receipt_url: string | null  = null;
     let receipt_path: string | null = null;
 
     if (attachmentUri) {
@@ -135,7 +109,6 @@ export default function AddExpenseScreen() {
       if (upErr) { Alert.alert('Upload fallito', upErr.message); setSaving(false); return; }
 
       receipt_path = path;
-      receipt_url  = supabase.storage.from('receipts').getPublicUrl(path).data.publicUrl;
     }
 
     const { error } = await supabase.from('expenses').insert({
@@ -144,7 +117,6 @@ export default function AddExpenseScreen() {
       amount: parseFloat(amount),
       category,
       notes,
-      receipt_url,
       receipt_path,
     });
 

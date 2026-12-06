@@ -26,14 +26,18 @@ export default function EditExpenseScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   useEffect(() => {
-    supabase.from('expenses').select('*').eq('id', expenseId).single().then(({ data }) => {
+    supabase.from('expenses').select('*').eq('id', expenseId).single().then(async ({ data }) => {
       if (!data) return;
       setDate(data.date);
       setAmount(String(data.amount));
       setCategory(data.category);
       setNotes(data.notes ?? '');
-      setAttachmentUri(data.receipt_url ?? null);
       setOriginalReceiptPath(data.receipt_path ?? null);
+      if (data.receipt_path) {
+        const { data: signed } = await supabase.storage
+          .from('receipts').createSignedUrl(data.receipt_path, 3600);
+        setAttachmentUri(signed?.signedUrl ?? null);
+      }
       setLoading(false);
     });
   }, [expenseId]);
@@ -66,7 +70,6 @@ export default function EditExpenseScreen() {
     if (!amount || isNaN(parseFloat(amount))) { Alert.alert('Importo mancante', 'Inserisci un importo valido.'); return; }
     setSaving(true);
 
-    let receipt_url: string | null = null;
     let receipt_path: string | null = null;
 
     const isNewAttachment = attachmentUri && !attachmentUri.startsWith('http');
@@ -89,9 +92,7 @@ export default function EditExpenseScreen() {
       if (upErr) { Alert.alert('Upload fallito', upErr.message); setSaving(false); return; }
 
       receipt_path = path;
-      receipt_url  = supabase.storage.from('receipts').getPublicUrl(path).data.publicUrl;
     } else if (attachmentUri?.startsWith('http')) {
-      receipt_url  = attachmentUri;
       receipt_path = originalReceiptPath;
     }
 
@@ -100,7 +101,6 @@ export default function EditExpenseScreen() {
       amount: parseFloat(amount),
       category,
       notes,
-      receipt_url,
       receipt_path,
     }).eq('id', expenseId);
 
