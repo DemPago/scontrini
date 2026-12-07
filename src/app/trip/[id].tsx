@@ -7,8 +7,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import * as XLSX from 'xlsx';
 import * as FileSystem from 'expo-file-system/legacy';
-import { supabase, Expense, Trip, CATEGORIES, tripFileName } from '../../lib/supabase';
-import { getUser, ownerKey } from '../../lib/user';
+import { supabase, Expense, Trip, CATEGORIES } from '../../lib/supabase';
+import { getUser, UserProfile } from '../../lib/user';
+import { generateExcel } from '../../lib/excel';
 
 const formatDate = (iso: string) => {
   const [y, m, d] = iso.split('-');
@@ -25,23 +26,23 @@ export default function TripScreen() {
   const router     = useRouter();
   const navigation = useNavigation();
 
-  const [trip, setTrip]         = useState<Trip | null>(null);
-  const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [loading, setLoading]   = useState(true);
-  const [closing, setClosing]   = useState(false);
+  const [trip, setTrip]           = useState<Trip | null>(null);
+  const [expenses, setExpenses]   = useState<Expense[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [closing, setClosing]     = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [total, setTotal]       = useState(0);
-  const [cognome, setCognome]   = useState('');
-  const [azienda, setAzienda]   = useState('');
+  const [total, setTotal]         = useState(0);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const user = await getUser();
-    if (user) { setCognome(user.cognome); setAzienda(user.azienda); }
-    const [{ data: tripData }, { data: expData }] = await Promise.all([
+    const [user, { data: tripData, error: tripErr }, { data: expData }] = await Promise.all([
+      getUser(),
       supabase.from('trips').select('*').eq('id', id).single(),
       supabase.from('expenses').select('*').eq('trip_id', id).order('date', { ascending: false }),
     ]);
+    if (tripErr) { Alert.alert('Errore', tripErr.message); setLoading(false); return; }
+    if (user) setCurrentUser(user);
     if (tripData) {
       setTrip(tripData);
       navigation.setOptions({ title: tripData.name });
@@ -66,68 +67,11 @@ export default function TripScreen() {
     ]);
   };
 
-  const generateExcel = async (): Promise<{ localPath: string; path: string } | null> => {
-    if (!trip) return null;
-    const header = [
-      { Data: `Dipendente: ${cognome}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
-      { Data: `Azienda: ${azienda}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
-      { Data: `Trasferta: ${trip.name}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
-      { Data: '', Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
-    ];
-    const signedUrls: Record<string, string> = {};
-    await Promise.all(expenses.map(async (e) => {
-      if (e.receipt_path) {
-        const { data } = await supabase.storage
-          .from('receipts').createSignedUrl(e.receipt_path, 7 * 24 * 3600);
-        if (data?.signedUrl) signedUrls[e.id] = data.signedUrl;
-      }
-    }));
-
-    const rows = [
-      ...header,
-      ...expenses.map(e => ({
-        Data: e.date,
-        Categoria: e.category,
-        'Importo (€)': Number(e.amount).toFixed(2),
-        Note: e.notes,
-        Scontrino: signedUrls[e.id] ?? '',
-      })),
-      { Data: '', Categoria: 'TOTALE', 'Importo (€)': total.toFixed(2), Note: '', Scontrino: '' },
-    ];
-
-    const ws       = XLSX.utils.json_to_sheet(rows, { skipHeader: false });
-    const wb       = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Spese');
-    const base64   = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
-    const filename = tripFileName(trip, cognome || 'Scontrini');
-    const user     = await getUser();
-    const owner    = user ? ownerKey(user) : 'unknown';
-    const path     = `${owner}/${filename}`;
-    const localPath = `${FileSystem.cacheDirectory}${filename}`;
-
-    await FileSystem.writeAsStringAsync(localPath, base64, { encoding: FileSystem.EncodingType.Base64 });
-
-    const { data: { session } } = await supabase.auth.getSession();
-    const uploadRes = await FileSystem.uploadAsync(
-      `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/exports/${path}`,
-      localPath,
-      {
-        httpMethod: 'POST',
-        headers: {
-          Authorization: `Bearer ${session!.access_token}`,
-          apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
-          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'x-upsert': 'true',
-        },
-      }
-    );
-
-    if (uploadRes.status >= 300) {
-      Alert.alert('Upload fallito', uploadRes.body);
-      return null;
-    }
-
-    return { localPath, path };
+  const runGenerateExcel = async (): Promise<{ localPath: string; path: string } | null> => {
+    if (!trip || !currentUser) return null;
+    const result = await generateExcel(trip, expenses, total, currentUser);
+    if (!result) Alert.alert('Upload fallito', 'Riprova.');
+    return result;
   };
 
   const closeTrip = async () => {
@@ -138,7 +82,7 @@ export default function TripScreen() {
         text: 'Chiudi', onPress: async () => {
           setClosing(true);
           try {
-            const result = await generateExcel();
+            const result = await runGenerateExcel();
             if (!result) return;
             await supabase.from('trips').update({ status: 'closed', excel_url: result.path }).eq('id', id);
             load();
@@ -156,9 +100,9 @@ export default function TripScreen() {
     if (!trip || expenses.length === 0) return;
     setExporting(true);
     try {
-      const result = await generateExcel();
+      const result = await runGenerateExcel();
       if (!result) return;
-      router.push({ pathname: '/export/[id]', params: { id, name: trip.name, excelPath: result.path, surname: cognome } });
+      router.push({ pathname: '/export/[id]', params: { id, name: trip.name, excelPath: result.path, surname: currentUser?.cognome ?? '' } });
     } catch (err: any) {
       Alert.alert('Errore', err.message ?? String(err));
     } finally {
@@ -273,7 +217,7 @@ export default function TripScreen() {
         <View style={styles.closedActions}>
           <TouchableOpacity
             style={styles.exportBar}
-            onPress={() => router.push({ pathname: '/export/[id]', params: { id, name: trip!.name, excelPath: trip!.excel_url!, surname: cognome } })}
+            onPress={() => router.push({ pathname: '/export/[id]', params: { id, name: trip!.name, excelPath: trip!.excel_url!, surname: currentUser?.cognome ?? '' } })}
           >
             <Ionicons name="share-outline" size={20} color="#fff" />
             <Text style={styles.exportBarText}>Invia Excel via mail</Text>
@@ -320,7 +264,7 @@ const styles = StyleSheet.create({
   fabText:           { color: '#fff', fontSize: 26, lineHeight: 30 },
   bottomBar:         { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E5E5EA', paddingBottom: 20, paddingTop: 10, paddingHorizontal: 16, gap: 12 },
   bottomBarBtn:      { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: '#F2F2F7' },
-  bottomBarBtnClose: { backgroundColor: '#FF9500' },
+  bottomBarBtnClose: { backgroundColor: '#FF3B30' },
   bottomBarIcon:     { fontSize: 20 },
   bottomBarLabel:    { fontSize: 12, color: '#3A3A3C', marginTop: 3, fontWeight: '600' },
   closedActions:     { gap: 10, margin: 16 },

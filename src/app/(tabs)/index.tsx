@@ -86,8 +86,8 @@ export default function TripsScreen() {
               <Ionicons name="airplane" size={22} color="#007AFF" />
             </View>
             <View style={styles.cardBody}>
-              <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
-              <Text style={styles.cardDate}>{item.created_at.split('T')[0]}</Text>
+              <Text style={styles.cardName} numberOfLines={1}>{item.name.replace(/_/g, ' ')}</Text>
+              <Text style={styles.cardDate}>{item.created_at.split('T')[0].split('-').reverse().join('/')}</Text>
             </View>
             <View style={styles.cardRight}>
               <Text style={styles.cardTotal}>€{(totals[item.id] ?? 0).toFixed(2)}</Text>
