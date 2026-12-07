@@ -5,8 +5,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
-import * as XLSX from 'xlsx';
-import * as FileSystem from 'expo-file-system/legacy';
 import { supabase, Expense, Trip, CATEGORIES } from '../../lib/supabase';
 import { getUser, UserProfile } from '../../lib/user';
 import { generateExcel } from '../../lib/excel';

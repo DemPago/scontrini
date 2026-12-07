@@ -39,7 +39,6 @@ export interface Expense {
   amount: number;
   category: Category;
   notes: string;
-  receipt_url: string | null;
   receipt_path: string | null;
 }
 
