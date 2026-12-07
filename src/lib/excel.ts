@@ -1,8 +1,7 @@
 import * as XLSX from 'xlsx';
 import * as FileSystem from 'expo-file-system/legacy';
-import { supabase, Trip, Expense } from './supabase';
+import { supabase, Trip, Expense, tripFileName } from './supabase';
 import { UserProfile, ownerKey } from './user';
-import { tripFileName } from './supabase';
 
 export async function generateExcel(
   trip: Trip,
@@ -52,22 +51,17 @@ export async function generateExcel(
 
   await FileSystem.writeAsStringAsync(localPath, base64, { encoding: FileSystem.EncodingType.Base64 });
 
-  const { data: { session } } = await supabase.auth.getSession();
-  const uploadRes = await FileSystem.uploadAsync(
-    `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/exports/${path}`,
-    localPath,
-    {
-      httpMethod: 'POST',
-      headers: {
-        Authorization: `Bearer ${session!.access_token}`,
-        apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'x-upsert': 'true',
-      },
-    },
-  );
+  const fileResponse = await fetch(localPath);
+  const blob = await fileResponse.blob();
 
-  if (uploadRes.status >= 300) return null;
+  const { error: uploadError } = await supabase.storage
+    .from('exports')
+    .upload(path, blob, {
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      upsert: true,
+    });
+
+  if (uploadError) throw new Error(`Upload fallito: ${uploadError.message}`);
 
   return { localPath, path };
 }
