@@ -3,14 +3,14 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   Alert, ActivityIndicator, ScrollView,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MailComposer from 'expo-mail-composer';
 import { useLocalSearchParams } from 'expo-router';
-import { supabase, Expense } from '../../lib/supabase';
-import { getUser } from '../../lib/user';
+import { supabase } from '../../lib/supabase';
 
 export default function ExportScreen() {
-  const { id, name, excelUrl, surname } = useLocalSearchParams<{ id: string; name: string; excelUrl: string; surname: string }>();
+  const { id, name, excelPath, surname } = useLocalSearchParams<{ id: string; name: string; excelPath: string; surname: string }>();
 
   const [toEmail, setToEmail]     = useState('');
   const [exporting, setExporting] = useState(false);
@@ -21,27 +21,33 @@ export default function ExportScreen() {
 
     setExporting(true);
     try {
-      // Scarica Excel già generato da Supabase Storage
-      const filename  = excelUrl.split('/').pop() ?? `${name}.xlsx`;
-      const localPath = `${FileSystem.cacheDirectory}${filename}`;
-      const info      = await FileSystem.getInfoAsync(localPath);
-      if (!info.exists) await FileSystem.downloadAsync(excelUrl, localPath);
+      const { data: excelSigned, error: signErr } = await supabase.storage
+        .from('exports').createSignedUrl(excelPath, 3600);
+      if (signErr || !excelSigned?.signedUrl) throw new Error('Impossibile generare link Excel');
 
-      // Scarica foto scontrini
+      const filename  = excelPath.split('/').pop() ?? `${name}.xlsx`;
+      const localPath = `${FileSystem.cacheDirectory}${filename}`;
+      if (!(await FileSystem.getInfoAsync(localPath)).exists) {
+        await FileSystem.downloadAsync(excelSigned.signedUrl, localPath);
+      }
+
       const { data: expenses } = await supabase
         .from('expenses')
-        .select('id, receipt_url')
+        .select('id, receipt_path')
         .eq('trip_id', id);
 
       const attachments: string[] = [localPath];
-      for (const e of (expenses ?? []) as Pick<Expense, 'id' | 'receipt_url'>[]) {
-        if (!e.receipt_url) continue;
-        const ext  = e.receipt_url.split('.').pop()?.split('?')[0] ?? 'jpg';
-        const path = `${FileSystem.cacheDirectory}receipt_${e.id}.${ext}`;
-        if (!(await FileSystem.getInfoAsync(path)).exists) {
-          await FileSystem.downloadAsync(e.receipt_url, path);
+      for (const e of (expenses ?? []) as { id: string; receipt_path: string | null }[]) {
+        if (!e.receipt_path) continue;
+        const { data: imgSigned } = await supabase.storage
+          .from('receipts').createSignedUrl(e.receipt_path, 3600);
+        if (!imgSigned?.signedUrl) continue;
+        const ext       = e.receipt_path.split('.').pop() ?? 'jpg';
+        const cachePath = `${FileSystem.cacheDirectory}receipt_${e.id}.${ext}`;
+        if (!(await FileSystem.getInfoAsync(cachePath)).exists) {
+          await FileSystem.downloadAsync(imgSigned.signedUrl, cachePath);
         }
-        attachments.push(path);
+        attachments.push(cachePath);
       }
 
       const result = await MailComposer.composeAsync({
@@ -51,7 +57,7 @@ export default function ExportScreen() {
         attachments,
       });
       if (result.status === MailComposer.MailComposerStatus.SENT) {
-        Alert.alert('✅ Inviata!', 'La mail è stata inviata con successo.');
+        Alert.alert('Inviata!', 'La mail è stata inviata con successo.');
       }
     } catch (err: any) {
       Alert.alert('Errore', err.message ?? String(err));
@@ -60,12 +66,16 @@ export default function ExportScreen() {
     }
   };
 
+  const filename = excelPath?.split('/').pop() ?? `${name}.xlsx`;
+
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.summary}>
-        <Text style={styles.summaryEmoji}>📊</Text>
+        <View style={styles.summaryIcon}>
+          <Ionicons name="document-text-outline" size={36} color="#007AFF" />
+        </View>
         <Text style={styles.summaryName}>{name}</Text>
-        <Text style={styles.summaryFile}>{excelUrl.split('/').pop()}</Text>
+        <Text style={styles.summaryFile}>{filename}</Text>
       </View>
 
       <Text style={styles.label}>Destinatario</Text>
@@ -80,11 +90,15 @@ export default function ExportScreen() {
       />
 
       <View style={styles.infoBox}>
-        <Text style={styles.infoText}>{"Verrà allegato l'Excel già generato + tutte le foto degli scontrini."}</Text>
+        <Ionicons name="information-circle-outline" size={16} color="#007AFF" style={{ marginTop: 1 }} />
+        <Text style={styles.infoText}>{"Verrà allegato l'Excel + tutte le foto degli scontrini."}</Text>
       </View>
 
       <TouchableOpacity style={styles.sendBtn} onPress={send} disabled={exporting}>
-        {exporting ? <ActivityIndicator color="#fff" /> : <Text style={styles.sendBtnText}>📤 Invia</Text>}
+        {exporting
+          ? <ActivityIndicator color="#fff" />
+          : <><Ionicons name="send-outline" size={20} color="#fff" /><Text style={styles.sendBtnText}>Invia</Text></>
+        }
       </TouchableOpacity>
       <View style={{ height: 40 }} />
     </ScrollView>
@@ -92,15 +106,18 @@ export default function ExportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:   { flex: 1, backgroundColor: '#f2f2f7', padding: 16 },
-  summary:     { backgroundColor: '#8e8e93', borderRadius: 16, padding: 24, alignItems: 'center', marginBottom: 24 },
-  summaryEmoji:{ fontSize: 40 },
-  summaryName: { color: '#fff', fontSize: 20, fontWeight: '700', marginTop: 8 },
-  summaryFile: { color: 'rgba(255,255,255,0.8)', fontSize: 12, marginTop: 4 },
-  label:       { fontSize: 13, color: '#666', marginBottom: 6, marginTop: 16 },
-  input:       { backgroundColor: '#fff', borderRadius: 10, padding: 12, fontSize: 16 },
-  infoBox:     { backgroundColor: '#e8f4fd', borderRadius: 10, padding: 14, marginTop: 20 },
-  infoText:    { color: '#555', fontSize: 13, lineHeight: 20 },
-  sendBtn:     { marginTop: 28, backgroundColor: '#34C759', borderRadius: 12, padding: 16, alignItems: 'center' },
-  sendBtnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  container:    { flex: 1, backgroundColor: '#F2F2F7', padding: 16 },
+  summary:      { backgroundColor: '#fff', borderRadius: 16, padding: 24, alignItems: 'center', marginBottom: 24,
+                  shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
+  summaryIcon:  { width: 72, height: 72, borderRadius: 36, backgroundColor: '#EAF2FF',
+                  alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  summaryName:  { fontSize: 18, fontWeight: '700', color: '#1C1C1E' },
+  summaryFile:  { color: '#8E8E93', fontSize: 12, marginTop: 4 },
+  label:        { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginBottom: 6, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5 },
+  input:        { backgroundColor: '#fff', borderRadius: 12, padding: 14, fontSize: 16 },
+  infoBox:      { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#EAF2FF', borderRadius: 12, padding: 14, marginTop: 20 },
+  infoText:     { flex: 1, color: '#3A3A3C', fontSize: 13, lineHeight: 20 },
+  sendBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  marginTop: 28, backgroundColor: '#007AFF', borderRadius: 14, padding: 16 },
+  sendBtnText:  { color: '#fff', fontSize: 17, fontWeight: '700' },
 });

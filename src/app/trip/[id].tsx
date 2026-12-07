@@ -10,6 +10,11 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { supabase, Expense, Trip, CATEGORIES, tripFileName } from '../../lib/supabase';
 import { getUser, ownerKey } from '../../lib/user';
 
+const formatDate = (iso: string) => {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+};
+
 const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
   pranzo: 'restaurant-outline', cena: 'wine-outline', trasporto: 'train-outline',
   hotel: 'bed-outline', altro: 'receipt-outline',
@@ -61,7 +66,7 @@ export default function TripScreen() {
     ]);
   };
 
-  const generateExcel = async (): Promise<{ localPath: string; path: string; excel_url: string } | null> => {
+  const generateExcel = async (): Promise<{ localPath: string; path: string } | null> => {
     if (!trip) return null;
     const header = [
       { Data: `Dipendente: ${cognome}`, Categoria: '', 'Importo (€)': '', Note: '', Scontrino: '' },
@@ -122,8 +127,7 @@ export default function TripScreen() {
       return null;
     }
 
-    const excel_url = supabase.storage.from('exports').getPublicUrl(path).data.publicUrl;
-    return { localPath, path, excel_url };
+    return { localPath, path };
   };
 
   const closeTrip = async () => {
@@ -136,7 +140,7 @@ export default function TripScreen() {
           try {
             const result = await generateExcel();
             if (!result) return;
-            await supabase.from('trips').update({ status: 'closed', excel_url: result.excel_url }).eq('id', id);
+            await supabase.from('trips').update({ status: 'closed', excel_url: result.path }).eq('id', id);
             load();
           } catch (err: any) {
             Alert.alert('Errore', err.message ?? String(err));
@@ -154,7 +158,7 @@ export default function TripScreen() {
     try {
       const result = await generateExcel();
       if (!result) return;
-      router.push({ pathname: '/export/[id]', params: { id, name: trip.name, excelUrl: result.excel_url, surname: cognome } });
+      router.push({ pathname: '/export/[id]', params: { id, name: trip.name, excelPath: result.path, surname: cognome } });
     } catch (err: any) {
       Alert.alert('Errore', err.message ?? String(err));
     } finally {
@@ -235,7 +239,7 @@ export default function TripScreen() {
             </View>
             <View style={styles.cardBody}>
               <Text style={styles.cardCategory}>{item.category}</Text>
-              <Text style={styles.cardDate}>{item.date}{item.notes ? ` · ${item.notes}` : ''}</Text>
+              <Text style={styles.cardDate}>{formatDate(item.date)}{item.notes ? ` · ${item.notes}` : ''}</Text>
             </View>
             <Text style={styles.cardAmount}>€{Number(item.amount).toFixed(2)}</Text>
           </TouchableOpacity>
@@ -260,7 +264,7 @@ export default function TripScreen() {
             style={styles.fab}
             onPress={() => router.push({ pathname: '/expense/add', params: { tripId: id, tripName: trip?.name } })}
           >
-            <Text style={styles.fabText}>+</Text>
+            <Ionicons name="add" size={30} color="#fff" />
           </TouchableOpacity>
         </>
       )}
@@ -269,7 +273,7 @@ export default function TripScreen() {
         <View style={styles.closedActions}>
           <TouchableOpacity
             style={styles.exportBar}
-            onPress={() => router.push({ pathname: '/export/[id]', params: { id, name: trip!.name, excelUrl: trip!.excel_url!, surname: cognome } })}
+            onPress={() => router.push({ pathname: '/export/[id]', params: { id, name: trip!.name, excelPath: trip!.excel_url!, surname: cognome } })}
           >
             <Ionicons name="share-outline" size={20} color="#fff" />
             <Text style={styles.exportBarText}>Invia Excel via mail</Text>
