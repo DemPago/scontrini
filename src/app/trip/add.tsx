@@ -41,7 +41,8 @@ export default function NewTripScreen() {
 
     const { error } = await supabase.from('trips').insert({
       name,
-      slug: name.toLowerCase().replace(/[^a-z0-9-_]/g, '-'),
+      // Lo slug è unico nel database tra tutti gli utenti: serve un suffisso.
+      slug: `${name.toLowerCase().replace(/[^a-z0-9-_]/g, '-')}-${Date.now().toString(36)}`,
       location: location.trim(),
       year,
       month,
