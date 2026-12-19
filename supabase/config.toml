@@ -1,0 +1,8 @@
+project_id = "scontrini"
+
+# Le funzioni verificano da sole l'utente (auth.getUser), quindi il controllo del gateway è spento.
+[functions.analyze-receipt]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false
