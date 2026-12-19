@@ -6,7 +6,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase, Trip } from '../../lib/supabase';
+import * as ImagePicker from 'expo-image-picker';
 import { getUser, ownerKey, UserProfile } from '../../lib/user';
+import { deleteTrip, tripPeriod, tripTitle } from '../../lib/trips';
+import { formatAmount } from '../../lib/format';
 
 export default function TripsScreen() {
   const router = useRouter();
@@ -37,18 +40,22 @@ export default function TripsScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const deleteTrip = (trip: Trip) => {
-    Alert.alert('Elimina trasferta', `Eliminare "${trip.name}" e tutte le sue spese?`, [
+  const confirmDelete = (trip: Trip) => {
+    Alert.alert('Elimina trasferta', `Eliminare "${tripTitle(trip)}" e tutte le sue spese?`, [
       { text: 'Annulla', style: 'cancel' },
       { text: 'Elimina', style: 'destructive', onPress: async () => {
-          const { data: expenses } = await supabase.from('expenses').select('receipt_path').eq('trip_id', trip.id);
-          const paths = (expenses ?? []).map(e => e.receipt_path).filter(Boolean) as string[];
-          if (paths.length > 0) await supabase.storage.from('receipts').remove(paths);
-          await supabase.from('expenses').delete().eq('trip_id', trip.id);
-          await supabase.from('trips').delete().eq('id', trip.id);
+          await deleteTrip(trip).catch(() => Alert.alert('Errore', 'Trasferta non eliminata. Riprova.'));
           load();
       }},
     ]);
+  };
+
+  // Il gesto principale: si scatta subito, la trasferta si sceglie dopo.
+  const snap = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) { Alert.alert('Permesso negato', 'Abilita la fotocamera nelle impostazioni del telefono.'); return; }
+    const result = await ImagePicker.launchCameraAsync({ quality: 0.7, mediaTypes: ['images'] });
+    if (!result.canceled) router.push({ pathname: '/expense/add', params: { photoUri: result.assets[0].uri } });
   };
 
   if (loading) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
@@ -79,32 +86,44 @@ export default function TripsScreen() {
           <TouchableOpacity
             style={styles.card}
             activeOpacity={0.7}
-            onPress={() => router.push({ pathname: '/trip/[id]', params: { id: item.id, name: item.name } })}
-            onLongPress={() => deleteTrip(item)}
+            onPress={() => router.push({ pathname: '/trip/[id]', params: { id: item.id } })}
+            onLongPress={() => confirmDelete(item)}
           >
             <View style={styles.cardIcon}>
               <Ionicons name="airplane" size={22} color="#007AFF" />
             </View>
             <View style={styles.cardBody}>
-              <Text style={styles.cardName} numberOfLines={1}>{item.name.replace(/_/g, ' ')}</Text>
-              <Text style={styles.cardDate}>{item.created_at.split('T')[0].split('-').reverse().join('/')}</Text>
+              <Text style={styles.cardName} numberOfLines={1}>{tripTitle(item)}</Text>
+              <Text style={styles.cardDate}>{tripPeriod(item)}</Text>
             </View>
             <View style={styles.cardRight}>
-              <Text style={styles.cardTotal}>€{(totals[item.id] ?? 0).toFixed(2)}</Text>
+              <Text style={styles.cardTotal}>{formatAmount(totals[item.id] ?? 0)}</Text>
               <Ionicons name="chevron-forward" size={16} color="#C7C7CC" style={{ marginTop: 2 }} />
             </View>
           </TouchableOpacity>
         )}
       />
 
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/trip/add')} activeOpacity={0.85}>
-        <Ionicons name="add" size={30} color="#fff" />
-      </TouchableOpacity>
+      <View style={styles.actions}>
+        <TouchableOpacity style={styles.snapBtn} onPress={snap} activeOpacity={0.85}>
+          <Ionicons name="camera" size={22} color="#fff" />
+          <Text style={styles.snapText}>Scatta scontrino</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.newBtn} onPress={() => router.push('/trip/add')}>
+          <Text style={styles.newText}>+ Trasferta</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  actions:  { flexDirection: 'row', gap: 10, padding: 16 },
+  snapBtn:  { flex: 1, flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center',
+              backgroundColor: '#007AFF', borderRadius: 14, padding: 16 },
+  snapText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  newBtn:   { justifyContent: 'center', backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 16 },
+  newText:  { color: '#007AFF', fontWeight: '600' },
   container:         { flex: 1, backgroundColor: '#F2F2F7' },
   center:            { flex: 1, justifyContent: 'center' },
   listContent:       { paddingBottom: 100 },
@@ -127,8 +146,4 @@ const styles = StyleSheet.create({
   onboardingText:    { fontSize: 15, color: '#8E8E93', textAlign: 'center', lineHeight: 22, marginBottom: 32 },
   onboardingBtn:     { backgroundColor: '#007AFF', borderRadius: 14, paddingHorizontal: 28, paddingVertical: 14 },
   onboardingBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  fab:               { position: 'absolute', bottom: 28, right: 20, width: 56, height: 56, borderRadius: 28,
-                       backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center',
-                       shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8,
-                       shadowOffset: { width: 0, height: 4 }, elevation: 6 },
 });

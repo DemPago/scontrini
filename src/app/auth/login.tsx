@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   Alert, ActivityIndicator, Animated,
@@ -14,7 +14,7 @@ type State = 'idle' | 'loading' | 'success';
 
 export default function LoginScreen() {
   const [state, setState] = useState<State>('idle');
-  const progressAnim = useRef(new Animated.Value(0)).current;
+  const progressAnim = useState(() => new Animated.Value(0))[0];
 
   const startProgress = () => {
     progressAnim.setValue(0);

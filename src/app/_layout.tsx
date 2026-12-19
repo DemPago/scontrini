@@ -7,20 +7,14 @@ export default function RootLayout() {
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
   useEffect(() => {
-    const getRedirect = async (session: { user: { id: string } } | null) => {
-      if (!session) return '/auth/login';
-      const { data: profile } = await supabase
-        .from('profiles').select('id, azienda').eq('id', session.user.id).maybeSingle();
-      if (!profile || !profile.azienda) return '/auth/profile-setup';
-      return '/';
-    };
+    const getRedirect = (session: unknown) => (session ? '/' : '/auth/login');
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setRedirectTo(await getRedirect(session));
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setRedirectTo(getRedirect(session));
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setRedirectTo(await getRedirect(session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setRedirectTo(getRedirect(session));
     });
 
     return () => subscription.unsubscribe();
@@ -39,10 +33,9 @@ export default function RootLayout() {
       <Stack.Screen name="trip/add"           options={{ title: 'Nuova trasferta', presentation: 'modal' }} />
       <Stack.Screen name="expense/add"        options={{ title: 'Aggiungi spesa', presentation: 'modal' }} />
       <Stack.Screen name="expense/edit"       options={{ title: 'Modifica spesa', presentation: 'modal' }} />
-      <Stack.Screen name="export/[id]"        options={{ title: 'Esporta' }} />
+      <Stack.Screen name="export/[id]"        options={{ title: 'Invia nota spese' }} />
       <Stack.Screen name="auth/login"         options={{ headerShown: false }} />
       <Stack.Screen name="auth/callback"      options={{ headerShown: false }} />
-      <Stack.Screen name="auth/profile-setup" options={{ headerShown: false }} />
     </Stack>
   );
 }

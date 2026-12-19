@@ -1,4 +1,5 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -8,7 +9,11 @@ const CORS = {
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
-  if (!req.headers.get('Authorization')) {
+  // Solo utenti loggati: la anon key è dentro l'app e non basta.
+  const token = req.headers.get('Authorization')?.replace(/^Bearer /, '');
+  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!);
+  const { data: { user } } = await supabase.auth.getUser(token ?? '');
+  if (!token || !user) {
     return new Response('Unauthorized', { status: 401, headers: CORS });
   }
 

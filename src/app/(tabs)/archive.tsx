@@ -7,6 +7,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase, Trip } from '../../lib/supabase';
 import { getUser, ownerKey } from '../../lib/user';
+import { tripPeriod, tripStatus, tripTitle } from '../../lib/trips';
+import { formatAmount } from '../../lib/format';
 
 export default function ArchiveScreen() {
   const router = useRouter();
@@ -60,17 +62,17 @@ export default function ArchiveScreen() {
           <TouchableOpacity
             style={styles.card}
             activeOpacity={0.7}
-            onPress={() => router.push({ pathname: '/trip/[id]', params: { id: item.id, name: item.name } })}
+            onPress={() => router.push({ pathname: '/trip/[id]', params: { id: item.id } })}
           >
             <View style={styles.cardIcon}>
               <Ionicons name="lock-closed" size={20} color="#8E8E93" />
             </View>
             <View style={styles.cardBody}>
-              <Text style={styles.cardName} numberOfLines={1}>{item.name.replace(/_/g, ' ')}</Text>
-              <Text style={styles.cardDate}>{item.created_at.split('T')[0].split('-').reverse().join('/')}</Text>
+              <Text style={styles.cardName} numberOfLines={1}>{tripTitle(item)}</Text>
+              <Text style={styles.cardDate}>{tripPeriod(item)} · {tripStatus(item)}</Text>
             </View>
             <View style={styles.cardRight}>
-              <Text style={styles.cardTotal}>€{(totals[item.id] ?? 0).toFixed(2)}</Text>
+              <Text style={styles.cardTotal}>{formatAmount(totals[item.id] ?? 0)}</Text>
               <Ionicons name="chevron-forward" size={16} color="#C7C7CC" style={{ marginTop: 2 }} />
             </View>
           </TouchableOpacity>

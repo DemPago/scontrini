@@ -1,82 +1,134 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  Alert, ActivityIndicator, ScrollView,
+  Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as FileSystem from 'expo-file-system/legacy';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MailComposer from 'expo-mail-composer';
-import { useLocalSearchParams } from 'expo-router';
-import { supabase } from '../../lib/supabase';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { supabase, Trip, Expense } from '../../lib/supabase';
+import { getUser, UserProfile } from '../../lib/user';
+import { buildReport } from '../../lib/report';
+import { tripPeriod, tripTitle } from '../../lib/trips';
+import { formatAmount } from '../../lib/format';
 
-export default function ExportScreen() {
-  const { id, name, excelPath, surname } = useLocalSearchParams<{ id: string; name: string; excelPath: string; surname: string }>();
+const RECIPIENT_KEY = 'report.recipient';
 
-  const [toEmail, setToEmail]     = useState('');
-  const [exporting, setExporting] = useState(false);
+const confirmIncomplete = (count: number) => new Promise<boolean>(resolve => {
+  Alert.alert('Scontrini mancanti', `${count} scontrini non si possono scaricare. Invio senza?`, [
+    { text: 'Annulla', style: 'cancel', onPress: () => resolve(false) },
+    { text: 'Invia senza', onPress: () => resolve(true) },
+  ], { cancelable: false });
+});
+
+export default function SendReportScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+
+  const [trip, setTrip]         = useState<Trip | null>(null);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [user, setUser]         = useState<UserProfile | null>(null);
+  const [askProfile, setAskProfile] = useState(false);
+  const [toEmail, setToEmail]   = useState('');
+  const [sending, setSending]   = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    Promise.all([
+      supabase.from('trips').select('*').eq('id', id).single(),
+      supabase.from('expenses').select('*').eq('trip_id', id),
+      getUser(),
+      AsyncStorage.getItem(RECIPIENT_KEY),
+    ]).then(([t, e, u, recipient]) => {
+      if (t.error || e.error || !u) {
+        Alert.alert('Errore', 'Non riesco a caricare la trasferta. Controlla la connessione e riprova.');
+        return;
+      }
+      setTrip(t.data);
+      setExpenses(e.data);
+      setUser(u);
+      setAskProfile(!u.nome || !u.cognome || !u.azienda);
+      if (recipient) setToEmail(recipient);
+    });
+  }, [id]));
+
+  const markSent = async () => {
+    const { error } = await supabase.from('trips')
+      .update({ status: 'closed', sent_at: new Date().toISOString() }).eq('id', id);
+    if (error) { Alert.alert('Errore', 'Non sono riuscito ad aggiornare lo stato della trasferta.'); return; }
+    router.back();
+  };
 
   const send = async () => {
-    if (!toEmail.trim()) { Alert.alert('Email mancante', 'Inserisci un indirizzo email.'); return; }
-    if (!(await MailComposer.isAvailableAsync())) { Alert.alert('Mail non disponibile', 'Configura un account email sul dispositivo.'); return; }
+    if (!trip || !user) return;
+    const profile = {
+      ...user, nome: user.nome.trim(), cognome: user.cognome.trim(), azienda: user.azienda.trim(),
+    };
+    if (!profile.nome || !profile.cognome || !profile.azienda) {
+      Alert.alert('Dati mancanti', 'Nome, cognome e azienda servono per la nota spese.');
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(toEmail.trim())) {
+      Alert.alert('Destinatario', 'Inserisci un indirizzo email valido.');
+      return;
+    }
+    if (!(await MailComposer.isAvailableAsync())) {
+      Alert.alert('Mail non disponibile', 'Configura un account email sul telefono.');
+      return;
+    }
 
-    setExporting(true);
+    setSending(true);
     try {
-      const { data: excelSigned, error: signErr } = await supabase.storage
-        .from('exports').createSignedUrl(excelPath, 3600);
-      if (signErr || !excelSigned?.signedUrl) throw new Error('Impossibile generare link Excel');
-
-      const filename  = excelPath.split('/').pop() ?? `${name}.xlsx`;
-      const localPath = `${FileSystem.cacheDirectory}${filename}`;
-      if (!(await FileSystem.getInfoAsync(localPath)).exists) {
-        await FileSystem.downloadAsync(excelSigned.signedUrl, localPath);
+      if (askProfile) {
+        const { data: { user: authUser } } = await supabase.auth.getUser();
+        const { error } = await supabase.from('profiles').upsert({ ...profile, email: authUser?.email });
+        if (error) throw error;
       }
-
-      const { data: expenses } = await supabase
-        .from('expenses')
-        .select('id, receipt_path')
-        .eq('trip_id', id);
-
-      const attachments: string[] = [localPath];
-      for (const e of (expenses ?? []) as { id: string; receipt_path: string | null }[]) {
-        if (!e.receipt_path) continue;
-        const { data: imgSigned } = await supabase.storage
-          .from('receipts').createSignedUrl(e.receipt_path, 3600);
-        if (!imgSigned?.signedUrl) continue;
-        const ext       = e.receipt_path.split('.').pop() ?? 'jpg';
-        const cachePath = `${FileSystem.cacheDirectory}receipt_${e.id}.${ext}`;
-        if (!(await FileSystem.getInfoAsync(cachePath)).exists) {
-          await FileSystem.downloadAsync(imgSigned.signedUrl, cachePath);
-        }
-        attachments.push(cachePath);
-      }
-
+      await AsyncStorage.setItem(RECIPIENT_KEY, toEmail.trim());
+      const { attachments, missing: lost } = await buildReport(trip, expenses, profile);
+      if (lost > 0 && !(await confirmIncomplete(lost))) return;
       const result = await MailComposer.composeAsync({
         recipients: [toEmail.trim()],
-        subject: `Note spese ${surname || 'Scontrini'} — ${name}`,
-        body: `In allegato il riepilogo spese per "${name}".`,
+        subject: `Nota spese ${profile.cognome} — ${tripTitle(trip)} (${tripPeriod(trip)})`,
+        body: `In allegato la nota spese per "${tripTitle(trip)}".`,
         attachments,
       });
-      if (result.status === MailComposer.MailComposerStatus.SENT) {
-        Alert.alert('Inviata!', 'La mail è stata inviata con successo.');
-      }
-    } catch (err: any) {
-      Alert.alert('Errore', err.message ?? String(err));
+      if (result.status === MailComposer.MailComposerStatus.CANCELLED) return;
+      // Android non dice se la mail è partita davvero: lo chiediamo.
+      Alert.alert('Hai inviato la mail?', 'Se sì, la trasferta passa in archivio come "Inviata".', [
+        { text: 'Non ancora', style: 'cancel' },
+        { text: 'Sì, inviata', onPress: markSent },
+      ]);
+    } catch {
+      Alert.alert('Invio non riuscito', 'Controlla la connessione e riprova.');
     } finally {
-      setExporting(false);
+      setSending(false);
     }
   };
 
-  const filename = excelPath?.split('/').pop() ?? `${name}.xlsx`;
+  if (!trip || !user) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
+
+  const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const missing = expenses.filter(e => !e.receipt_path).length;
+  const field = (key: 'nome' | 'cognome' | 'azienda', label: string) => (
+    <>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput style={styles.input} value={user[key]} onChangeText={v => setUser({ ...user, [key]: v })} />
+    </>
+  );
 
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.summary}>
-        <View style={styles.summaryIcon}>
-          <Ionicons name="document-text-outline" size={36} color="#007AFF" />
-        </View>
-        <Text style={styles.summaryName}>{name}</Text>
-        <Text style={styles.summaryFile}>{filename}</Text>
+        <Text style={styles.name}>{tripTitle(trip)}</Text>
+        <Text style={styles.detail}>{tripPeriod(trip)}</Text>
+        <Text style={styles.total}>{formatAmount(total)}</Text>
+        <Text style={styles.detail}>{expenses.length} {expenses.length === 1 ? 'spesa' : 'spese'}</Text>
+        {missing > 0 && (
+          <Text style={styles.warning}>{missing} senza scontrino allegato</Text>
+        )}
       </View>
+
+      {askProfile && <>{field('nome', 'Nome')}{field('cognome', 'Cognome')}{field('azienda', 'Azienda')}</>}
 
       <Text style={styles.label}>Destinatario</Text>
       <TextInput
@@ -86,18 +138,13 @@ export default function ExportScreen() {
         keyboardType="email-address"
         autoCapitalize="none"
         placeholder="amministrazione@azienda.it"
-        autoFocus
       />
+      <Text style={styles.hint}>Alla mail vengono allegati il file Excel e gli scontrini.</Text>
 
-      <View style={styles.infoBox}>
-        <Ionicons name="information-circle-outline" size={16} color="#007AFF" style={{ marginTop: 1 }} />
-        <Text style={styles.infoText}>{"Verrà allegato l'Excel + tutte le foto degli scontrini."}</Text>
-      </View>
-
-      <TouchableOpacity style={styles.sendBtn} onPress={send} disabled={exporting}>
-        {exporting
+      <TouchableOpacity style={styles.sendBtn} onPress={send} disabled={sending || expenses.length === 0}>
+        {sending
           ? <ActivityIndicator color="#fff" />
-          : <><Ionicons name="send-outline" size={20} color="#fff" /><Text style={styles.sendBtnText}>Invia</Text></>
+          : <><Ionicons name="send-outline" size={20} color="#fff" /><Text style={styles.sendText}>Prepara la mail</Text></>
         }
       </TouchableOpacity>
       <View style={{ height: 40 }} />
@@ -106,18 +153,17 @@ export default function ExportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:    { flex: 1, backgroundColor: '#F2F2F7', padding: 16 },
-  summary:      { backgroundColor: '#fff', borderRadius: 16, padding: 24, alignItems: 'center', marginBottom: 24,
-                  shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
-  summaryIcon:  { width: 72, height: 72, borderRadius: 36, backgroundColor: '#EAF2FF',
-                  alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  summaryName:  { fontSize: 18, fontWeight: '700', color: '#1C1C1E' },
-  summaryFile:  { color: '#8E8E93', fontSize: 12, marginTop: 4 },
-  label:        { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginBottom: 6, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5 },
-  input:        { backgroundColor: '#fff', borderRadius: 12, padding: 14, fontSize: 16 },
-  infoBox:      { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#EAF2FF', borderRadius: 12, padding: 14, marginTop: 20 },
-  infoText:     { flex: 1, color: '#3A3A3C', fontSize: 13, lineHeight: 20 },
-  sendBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  marginTop: 28, backgroundColor: '#007AFF', borderRadius: 14, padding: 16 },
-  sendBtnText:  { color: '#fff', fontSize: 17, fontWeight: '700' },
+  container: { flex: 1, backgroundColor: '#F2F2F7', paddingHorizontal: 16 },
+  center:    { flex: 1, justifyContent: 'center' },
+  summary:   { backgroundColor: '#fff', borderRadius: 14, padding: 20, marginTop: 16, alignItems: 'center' },
+  name:      { fontSize: 18, fontWeight: '700', color: '#1C1C1E' },
+  detail:    { fontSize: 14, color: '#8E8E93', marginTop: 2 },
+  total:     { fontSize: 32, fontWeight: '800', color: '#1C1C1E', marginTop: 10 },
+  warning:   { fontSize: 13, color: '#C93400', marginTop: 8 },
+  label:     { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginTop: 20, marginBottom: 6 },
+  input:     { backgroundColor: '#fff', borderRadius: 10, padding: 14, fontSize: 16, color: '#1C1C1E' },
+  hint:      { fontSize: 13, color: '#8E8E93', marginTop: 8 },
+  sendBtn:   { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
+               marginTop: 28, backgroundColor: '#007AFF', borderRadius: 14, padding: 16 },
+  sendText:  { color: '#fff', fontSize: 17, fontWeight: '700' },
 });

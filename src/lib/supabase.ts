@@ -29,6 +29,10 @@ export interface Trip {
   event_name: string | null;
   status: 'open' | 'closed';
   excel_url: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  sent_at: string | null;
+  reimbursed_at: string | null;
 }
 
 export interface Expense {
