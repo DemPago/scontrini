@@ -41,3 +41,6 @@ yarn-error.*
 /ios
 /android
 google-service-account.json
+
+# Supabase CLI
+supabase/.temp/
