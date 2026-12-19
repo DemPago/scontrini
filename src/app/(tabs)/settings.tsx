@@ -17,6 +17,7 @@ export default function SettingsScreen() {
   const [editing, setEditing]   = useState(false);
   const [saving, setSaving]     = useState(false);
   const [loading, setLoading]   = useState(true);
+  const [deleting, setDeleting] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -63,6 +64,29 @@ const meta = authUser?.user_metadata ?? {};
       { text: 'Annulla', style: 'cancel' },
       { text: 'Esci', style: 'destructive', onPress: () => supabase.auth.signOut() },
     ]);
+  };
+
+  const doDelete = async () => {
+    setDeleting(true);
+    const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+    if (error) {
+      setDeleting(false);
+      Alert.alert('Errore', 'Eliminazione non riuscita. Riprova più tardi.');
+      return;
+    }
+    // L'utente non esiste più sul server: basta chiudere la sessione locale.
+    await supabase.auth.signOut({ scope: 'local' });
+  };
+
+  const deleteAccount = () => {
+    Alert.alert(
+      'Elimina account',
+      'Verranno eliminati definitivamente profilo, trasferte, spese, scontrini ed export. L\'operazione non si può annullare.',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        { text: 'Elimina', style: 'destructive', onPress: doDelete },
+      ],
+    );
   };
 
   if (loading) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
@@ -116,7 +140,13 @@ const meta = authUser?.user_metadata ?? {};
       <View style={styles.section}>
         <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
           <Ionicons name="log-out-outline" size={20} color="#FF3B30" />
-          <Text style={styles.logoutText}>Esci dall'account</Text>
+          <Text style={styles.logoutText}>Esci dall&apos;account</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.deleteBtn} onPress={deleteAccount} disabled={deleting}>
+          {deleting
+            ? <ActivityIndicator color="#FF3B30" size="small" />
+            : <Text style={styles.deleteText}>Elimina account</Text>
+          }
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -176,4 +206,6 @@ const styles = StyleSheet.create({
                   shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
                   shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
   logoutText:   { fontSize: 15, fontWeight: '600', color: '#FF3B30' },
+  deleteBtn:    { alignItems: 'center', padding: 16, marginTop: 8 },
+  deleteText:   { fontSize: 14, color: '#FF3B30', textDecorationLine: 'underline' },
 });

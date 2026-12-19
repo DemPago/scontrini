@@ -6,13 +6,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { supabase, Expense, Trip, CATEGORIES } from '../../lib/supabase';
-import { getUser, UserProfile } from '../../lib/user';
-import { generateExcel } from '../../lib/excel';
-
-const formatDate = (iso: string) => {
-  const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
-};
+import { deleteTrip, tripPeriod, tripStatus, tripTitle } from '../../lib/trips';
+import { formatAmount, formatDate } from '../../lib/format';
 
 const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
   pranzo: 'restaurant-outline', cena: 'wine-outline', trasporto: 'train-outline',
@@ -27,98 +22,69 @@ export default function TripScreen() {
   const [trip, setTrip]           = useState<Trip | null>(null);
   const [expenses, setExpenses]   = useState<Expense[]>([]);
   const [loading, setLoading]     = useState(true);
-  const [closing, setClosing]     = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [total, setTotal]         = useState(0);
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [user, { data: tripData, error: tripErr }, { data: expData }] = await Promise.all([
-      getUser(),
+    const [{ data: tripData, error: tripErr }, { data: expData }] = await Promise.all([
       supabase.from('trips').select('*').eq('id', id).single(),
       supabase.from('expenses').select('*').eq('trip_id', id).order('date', { ascending: false }),
     ]);
     if (tripErr) { Alert.alert('Errore', tripErr.message); setLoading(false); return; }
-    if (user) setCurrentUser(user);
     if (tripData) {
       setTrip(tripData);
-      navigation.setOptions({ title: tripData.name });
+      navigation.setOptions({ title: tripTitle(tripData) });
     }
     setExpenses(expData ?? []);
     setTotal((expData ?? []).reduce((s, e) => s + Number(e.amount), 0));
     setLoading(false);
-  }, [id]);
+  }, [id, navigation]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const deleteExpense = (expense: Expense) => {
-    Alert.alert('Elimina', `Eliminare la spesa di €${expense.amount}?`, [
+    Alert.alert('Elimina', `Eliminare la spesa di ${formatAmount(Number(expense.amount))}?`, [
       { text: 'Annulla', style: 'cancel' },
       {
         text: 'Elimina', style: 'destructive', onPress: async () => {
-          if (expense.receipt_path) await supabase.storage.from('receipts').remove([expense.receipt_path]);
-          await supabase.from('expenses').delete().eq('id', expense.id);
+          const { error } = await supabase.from('expenses').delete().eq('id', expense.id);
+          if (error) Alert.alert('Errore', 'Spesa non eliminata. Riprova.');
+          else if (expense.receipt_path) await supabase.storage.from('receipts').remove([expense.receipt_path]);
           load();
         },
       },
     ]);
   };
 
-  const runGenerateExcel = async (): Promise<{ localPath: string; path: string } | null> => {
-    if (!trip || !currentUser) return null;
-    const result = await generateExcel(trip, expenses, total, currentUser);
-    if (!result) Alert.alert('Upload fallito', 'Riprova.');
-    return result;
-  };
-
-  const closeTrip = async () => {
-    if (!trip || expenses.length === 0) { Alert.alert('Nessuna spesa', 'Aggiungi almeno una spesa prima di chiudere.'); return; }
-    Alert.alert('Chiudi trasferta', "Genera l'Excel su Supabase e chiudi la trasferta?", [
-      { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Chiudi', onPress: async () => {
-          setClosing(true);
-          try {
-            const result = await runGenerateExcel();
-            if (!result) return;
-            await supabase.from('trips').update({ status: 'closed', excel_url: result.path }).eq('id', id);
-            load();
-          } catch (err: any) {
-            Alert.alert('Errore', err.message ?? String(err));
-          } finally {
-            setClosing(false);
-          }
-        },
-      },
-    ]);
-  };
-
-  const exportOnly = async () => {
-    if (!trip || expenses.length === 0) return;
-    setExporting(true);
-    try {
-      const result = await runGenerateExcel();
-      if (!result) return;
-      router.push({ pathname: '/export/[id]', params: { id, name: trip.name, excelPath: result.path, surname: currentUser?.cognome ?? '' } });
-    } catch (err: any) {
-      Alert.alert('Errore', err.message ?? String(err));
-    } finally {
-      setExporting(false);
-    }
+  const update = async (values: Partial<Trip>) => {
+    const { error } = await supabase.from('trips').update(values).eq('id', id);
+    if (error) Alert.alert('Errore', 'Modifica non salvata. Riprova.');
+    load();
   };
 
   const reopenTrip = () => {
-    Alert.alert('Riapri trasferta', 'Vuoi riaprire la trasferta per aggiungere altre spese?', [
+    Alert.alert('Riapri trasferta', 'Vuoi riaprirla per modificare le spese? Andrà inviata di nuovo.', [
       { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Riapri', onPress: async () => {
-          await supabase.from('trips').update({ status: 'open', excel_url: null }).eq('id', id);
-          load();
-        },
-      },
+      { text: 'Riapri', onPress: () => update({ status: 'open', sent_at: null, reimbursed_at: null }) },
     ]);
   };
+
+  const confirmDeleteTrip = () => {
+    if (!trip) return;
+    Alert.alert('Elimina trasferta', `Eliminare "${tripTitle(trip)}" e tutte le sue spese?`, [
+      { text: 'Annulla', style: 'cancel' },
+      { text: 'Elimina', style: 'destructive', onPress: async () => {
+          try {
+            await deleteTrip(trip);
+            router.back();
+          } catch {
+            Alert.alert('Errore', 'Trasferta non eliminata. Riprova.');
+          }
+      } },
+    ]);
+  };
+
+  const send = () => router.push({ pathname: '/export/[id]', params: { id } });
 
   if (loading) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
 
@@ -134,8 +100,8 @@ export default function TripScreen() {
       <View style={[styles.totalBanner, isClosed && styles.totalBannerClosed]}>
         <View style={styles.totalRow}>
           <View>
-            <Text style={styles.totalLabel}>{isClosed ? 'Chiusa' : 'In corso'}</Text>
-            <Text style={styles.totalAmount}>€{total.toFixed(2)}</Text>
+            <Text style={styles.totalLabel}>{trip ? `${tripStatus(trip)} · ${tripPeriod(trip)}` : ''}</Text>
+            <Text style={styles.totalAmount}>{formatAmount(total)}</Text>
           </View>
           <View style={styles.totalCountBox}>
             <Text style={styles.totalCountNum}>{expenses.length}</Text>
@@ -148,7 +114,7 @@ export default function TripScreen() {
           {categoryTotals.map(({ cat, total: t }) => (
             <View key={cat} style={styles.categoryChip}>
               <Ionicons name={CATEGORY_ICON[cat] ?? 'receipt-outline'} size={18} color="#007AFF" />
-              <Text style={styles.categoryAmount}>€{t.toFixed(2)}</Text>
+              <Text style={styles.categoryAmount}>{formatAmount(t)}</Text>
               <Text style={styles.categoryName}>{cat}</Text>
             </View>
           ))}
@@ -163,6 +129,11 @@ export default function TripScreen() {
         data={expenses}
         keyExtractor={e => e.id}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+        ListFooterComponent={
+          <TouchableOpacity onPress={confirmDeleteTrip} style={{ padding: 20, alignItems: 'center' }}>
+            <Text style={{ color: '#FF3B30' }}>Elimina trasferta</Text>
+          </TouchableOpacity>
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={
           <Text style={styles.empty}>Nessuna spesa ancora.{'\n'}Premi + per aggiungerne una.</Text>
@@ -172,7 +143,7 @@ export default function TripScreen() {
             style={styles.card}
             onPress={() => {
               if (isClosed) { Alert.alert('Trasferta chiusa', 'Riapri la trasferta per modificare le spese.'); return; }
-              router.push({ pathname: '/expense/edit', params: { expenseId: item.id, tripId: id, tripName: trip?.name } });
+              router.push({ pathname: '/expense/edit', params: { expenseId: item.id } });
             }}
             onLongPress={() => !isClosed && deleteExpense(item)}
           >
@@ -183,7 +154,7 @@ export default function TripScreen() {
               <Text style={styles.cardCategory}>{item.category}</Text>
               <Text style={styles.cardDate}>{formatDate(item.date)}{item.notes ? ` · ${item.notes}` : ''}</Text>
             </View>
-            <Text style={styles.cardAmount}>€{Number(item.amount).toFixed(2)}</Text>
+            <Text style={styles.cardAmount}>{formatAmount(Number(item.amount))}</Text>
           </TouchableOpacity>
         )}
       />
@@ -191,20 +162,16 @@ export default function TripScreen() {
       {!isClosed && (
         <>
           {expenses.length > 0 && (
-            <View style={styles.bottomBar}>
-              <TouchableOpacity style={styles.bottomBarBtn} onPress={exportOnly} disabled={exporting}>
-                {exporting ? <ActivityIndicator color="#007AFF" size="small" /> : <Ionicons name="share-outline" size={22} color="#007AFF" />}
-                <Text style={styles.bottomBarLabel}>Esporta</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.bottomBarBtn, styles.bottomBarBtnClose]} onPress={closeTrip} disabled={closing}>
-                {closing ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="lock-closed-outline" size={22} color="#fff" />}
-                <Text style={[styles.bottomBarLabel, { color: '#fff' }]}>Chiudi</Text>
+            <View style={styles.closedActions}>
+              <TouchableOpacity style={styles.exportBar} onPress={send}>
+                <Ionicons name="send-outline" size={20} color="#fff" />
+                <Text style={styles.exportBarText}>Invia nota spese</Text>
               </TouchableOpacity>
             </View>
           )}
           <TouchableOpacity
-            style={styles.fab}
-            onPress={() => router.push({ pathname: '/expense/add', params: { tripId: id, tripName: trip?.name } })}
+            style={[styles.fab, expenses.length > 0 && { bottom: 100 }]}
+            onPress={() => router.push({ pathname: '/expense/add', params: { tripId: id } })}
           >
             <Ionicons name="add" size={30} color="#fff" />
           </TouchableOpacity>
@@ -213,12 +180,15 @@ export default function TripScreen() {
 
       {isClosed && (
         <View style={styles.closedActions}>
-          <TouchableOpacity
-            style={styles.exportBar}
-            onPress={() => router.push({ pathname: '/export/[id]', params: { id, name: trip!.name, excelPath: trip!.excel_url!, surname: currentUser?.cognome ?? '' } })}
-          >
-            <Ionicons name="share-outline" size={20} color="#fff" />
-            <Text style={styles.exportBarText}>Invia Excel via mail</Text>
+          {trip?.sent_at && !trip.reimbursed_at && (
+            <TouchableOpacity style={styles.exportBar} onPress={() => update({ reimbursed_at: new Date().toISOString() })}>
+              <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
+              <Text style={styles.exportBarText}>Segna come rimborsata</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.reopenBar} onPress={send}>
+            <Ionicons name="send-outline" size={20} color="#007AFF" />
+            <Text style={styles.reopenBarText}>{trip?.sent_at ? 'Invia di nuovo' : 'Invia nota spese'}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.reopenBar} onPress={reopenTrip}>
             <Ionicons name="lock-open-outline" size={20} color="#007AFF" />
@@ -260,11 +230,6 @@ const styles = StyleSheet.create({
   fab:               { position: 'absolute', bottom: 92, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center',
                        shadowColor: '#007AFF', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   fabText:           { color: '#fff', fontSize: 26, lineHeight: 30 },
-  bottomBar:         { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E5E5EA', paddingBottom: 20, paddingTop: 10, paddingHorizontal: 16, gap: 12 },
-  bottomBarBtn:      { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: '#F2F2F7' },
-  bottomBarBtnClose: { backgroundColor: '#FF3B30' },
-  bottomBarIcon:     { fontSize: 20 },
-  bottomBarLabel:    { fontSize: 12, color: '#3A3A3C', marginTop: 3, fontWeight: '600' },
   closedActions:     { gap: 10, margin: 16 },
   exportBar:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
                        backgroundColor: '#007AFF', borderRadius: 14, padding: 16,

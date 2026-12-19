@@ -13,13 +13,10 @@ export default function AuthCallbackScreen() {
 
     supabase.auth.exchangeCodeForSession(
       `${window.location?.href ?? ''}` || `scontrini://auth/callback?code=${code}`
-    ).then(async ({ data, error }) => {
-      if (error || !data.session) { router.replace('/auth/login'); return; }
-      const { data: profile } = await supabase
-        .from('profiles').select('id').eq('id', data.session.user.id).maybeSingle();
-      router.replace(profile ? '/' : '/auth/profile-setup');
+    ).then(({ data, error }) => {
+      router.replace(error || !data.session ? '/auth/login' : '/');
     });
-  }, []);
+  }, [params.code, router]);
 
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f2f7' }}>
