@@ -65,7 +65,3 @@ export function tripLabel(t: Pick<Trip, 'location' | 'year' | 'month' | 'event_n
   if (t.event_name) parts.push(t.event_name);
   return parts.join('_');
 }
-
-export function tripFileName(t: Pick<Trip, 'location' | 'year' | 'month' | 'event_name'>, cognome?: string): string {
-  return `${cognome ?? 'Scontrini'}_${tripLabel(t)}.xlsx`;
-}

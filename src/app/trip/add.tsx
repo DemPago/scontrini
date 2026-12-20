@@ -7,6 +7,7 @@ import { supabase, tripLabel } from '../../lib/supabase';
 import { getUser, ownerKey } from '../../lib/user';
 import { formatDate, fromISODate, toISODate } from '../../lib/format';
 import { colors } from '../../lib/theme';
+import { suggestPlaces } from '../../lib/cities';
 
 /** Nuova trasferta, oppure modifica se riceve un id. */
 export default function TripFormScreen() {
@@ -22,6 +23,18 @@ export default function TripFormScreen() {
   const [manager, setManager]     = useState('');
   const [origin, setOrigin]       = useState('');
   const [busy, setBusy]           = useState(!!id);
+  const [used, setUsed]           = useState<string[]>([]);
+  const [typing, setTyping]       = useState(false);
+
+  useEffect(() => {
+    getUser().then(async user => {
+      if (!user) return;
+      const { data } = await supabase.from('trips').select('location').eq('owner', ownerKey(user));
+      setUsed([...new Set((data ?? []).map(t => t.location as string).filter(Boolean))]);
+    });
+  }, []);
+
+  const places = typing ? suggestPlaces(location, used) : [];
 
   useEffect(() => {
     if (!id) return;
@@ -89,7 +102,27 @@ export default function TripFormScreen() {
     <KeyboardAvoidingView style={styles.container} behavior="padding" keyboardVerticalOffset={90}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={styles.label}>Luogo</Text>
-        <TextInput style={styles.input} value={location} onChangeText={setLocation} placeholder="Es: Torino" autoFocus={!id} />
+        <TextInput
+          style={styles.input}
+          value={location}
+          onChangeText={v => { setLocation(v); setTyping(true); }}
+          placeholder="Es: Torino"
+          autoFocus={!id}
+        />
+        {places.length > 0 && (
+          <View style={styles.places}>
+            {places.map(p => (
+              <TouchableOpacity
+                key={`${p.name}-${p.country}`}
+                style={styles.place}
+                onPress={() => { setLocation(p.name); setTyping(false); }}
+              >
+                <Text style={styles.placeName}>{p.name}</Text>
+                <Text style={styles.placeCountry}>{p.country ?? 'già usato'}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         <View style={styles.dates}>
           {(['start', 'end'] as const).map(which => (
@@ -135,6 +168,11 @@ const styles = StyleSheet.create({
   label:     { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 14, marginBottom: 6 },
   input:     { backgroundColor: colors.card, borderRadius: 12, padding: 14, fontSize: 16, color: colors.ink },
   value:     { fontSize: 16, color: colors.ink },
+  places:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  place:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14,
+               borderRadius: 22, backgroundColor: colors.primarySoft },
+  placeName: { fontWeight: '700', color: colors.primaryInk },
+  placeCountry: { fontSize: 11, color: colors.muted },
   dates:     { flexDirection: 'row', gap: 10 },
   date:      { flex: 1 },
   btn:       { margin: 16, height: 56, borderRadius: 28, backgroundColor: colors.primary,

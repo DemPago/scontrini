@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, TextInput } from '../components/Text';
 import { getSettings, saveSettings } from '../lib/settings';
 import { colors } from '../lib/theme';
+import { KeyboardScreen } from '../components/KeyboardScreen';
 
 const FIELDS = [
   ['limit_colazione', 'Colazione (€)'],
@@ -54,7 +55,7 @@ export default function LimitsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardScreen style={styles.container} contentContainerStyle={styles.content}>
       {first && <Text style={styles.title}>I tuoi limiti</Text>}
       <Text style={styles.intro}>Ti avviso se li superi. Lascia vuoto ciò che non ti serve.</Text>
       {FIELDS.map(([key, label]) => (
@@ -77,7 +78,7 @@ export default function LimitsScreen() {
           <Text style={styles.skipText}>Salta per ora</Text>
         </TouchableOpacity>
       )}
-    </ScrollView>
+    </KeyboardScreen>
   );
 }
 

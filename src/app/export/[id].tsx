@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, View } from 'react-native';
+import { TouchableOpacity, StyleSheet, Alert, ActivityIndicator, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,6 +8,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase, Trip, Expense } from '../../lib/supabase';
 import { getUser, UserProfile } from '../../lib/user';
 import { buildReport } from '../../lib/report';
+import { reportName } from '../../lib/fileNames';
+import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { tripPeriod, tripTitle } from '../../lib/trips';
 import { formatAmount } from '../../lib/format';
 
@@ -87,7 +89,7 @@ export default function SendReportScreen() {
       if (lost > 0 && !(await confirmIncomplete(lost))) return;
       const result = await MailComposer.composeAsync({
         recipients: [toEmail.trim()],
-        subject: `Nota spese ${profile.cognome} — ${tripTitle(trip)} (${tripPeriod(trip)})`,
+        subject: reportName(trip, profile),
         body: `In allegato la nota spese per "${tripTitle(trip)}".`,
         attachments,
       });
@@ -116,7 +118,7 @@ export default function SendReportScreen() {
   );
 
   return (
-    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
+    <KeyboardScreen style={styles.container}>
       <View style={styles.summary}>
         <Text style={styles.name}>{tripTitle(trip)}</Text>
         <Text style={styles.detail}>{tripPeriod(trip)}</Text>
@@ -151,7 +153,7 @@ export default function SendReportScreen() {
         }
       </TouchableOpacity>
       <View style={{ height: 40 }} />
-    </ScrollView>
+    </KeyboardScreen>
   );
 }
 
