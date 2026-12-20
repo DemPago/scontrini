@@ -4,5 +4,8 @@ project_id = "scontrini"
 [functions.analyze-receipt]
 verify_jwt = false
 
+[functions.cleanup-files]
+verify_jwt = false
+
 [functions.delete-account]
 verify_jwt = false

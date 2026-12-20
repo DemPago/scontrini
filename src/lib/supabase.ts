@@ -14,8 +14,16 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
   },
 });
 
-export type Category = 'pranzo' | 'cena' | 'trasporto' | 'hotel' | 'altro';
-export const CATEGORIES: Category[] = ['pranzo', 'cena', 'trasporto', 'hotel', 'altro'];
+export const CATEGORIES = [
+  'colazione', 'pranzo', 'cena', 'treno_aereo', 'taxi', 'mezzi', 'parcheggio', 'auto', 'hotel', 'altro',
+] as const;
+// "trasporto" è la vecchia categoria unica: resta leggibile, non si propone più.
+export type Category = typeof CATEGORIES[number] | 'trasporto';
+export const CATEGORY_LABEL: Record<Category, string> = {
+  colazione: 'Colazione', pranzo: 'Pranzo', cena: 'Cena', treno_aereo: 'Treno/aereo', taxi: 'Taxi',
+  mezzi: 'Mezzi pubblici', parcheggio: 'Parcheggio', auto: 'Auto (km)', hotel: 'Hotel', altro: 'Altro',
+  trasporto: 'Trasporto',
+};
 
 
 export interface Trip {
@@ -33,6 +41,9 @@ export interface Trip {
   end_date: string | null;
   sent_at: string | null;
   reimbursed_at: string | null;
+  manager: string | null;
+  origin: string | null;
+  files_removed_at: string | null;
 }
 
 export interface Expense {
@@ -44,6 +55,8 @@ export interface Expense {
   category: Category;
   notes: string;
   receipt_path: string | null;
+  km: number | null;
+  km_rate: number | null;
 }
 
 export function tripLabel(t: Pick<Trip, 'location' | 'year' | 'month' | 'event_name'>): string {

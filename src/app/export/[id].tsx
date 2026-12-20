@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import {
-  Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, View,
-} from 'react-native';
+import { TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MailComposer from 'expo-mail-composer';
@@ -35,7 +34,7 @@ export default function SendReportScreen() {
   useFocusEffect(useCallback(() => {
     Promise.all([
       supabase.from('trips').select('*').eq('id', id).single(),
-      supabase.from('expenses').select('*').eq('trip_id', id),
+      supabase.from('expenses').select('*, expense_attachments(path)').eq('trip_id', id),
       getUser(),
       AsyncStorage.getItem(RECIPIENT_KEY),
     ]).then(([t, e, u, recipient]) => {
@@ -105,10 +104,10 @@ export default function SendReportScreen() {
     }
   };
 
-  if (!trip || !user) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
+  if (!trip || !user) return <ActivityIndicator style={styles.center} size="large" color="#0F5C63" />;
 
   const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
-  const missing = expenses.filter(e => !e.receipt_path).length;
+  const missing = expenses.filter(e => !e.receipt_path && e.category !== 'auto').length;
   const field = (key: 'nome' | 'cognome' | 'azienda', label: string) => (
     <>
       <Text style={styles.label}>{label}</Text>
@@ -124,7 +123,7 @@ export default function SendReportScreen() {
         <Text style={styles.total}>{formatAmount(total)}</Text>
         <Text style={styles.detail}>{expenses.length} {expenses.length === 1 ? 'spesa' : 'spese'}</Text>
         {missing > 0 && (
-          <Text style={styles.warning}>{missing} senza scontrino allegato</Text>
+          <Text style={styles.warning}>{missing} senza prova di pagamento allegata</Text>
         )}
       </View>
 
@@ -139,7 +138,11 @@ export default function SendReportScreen() {
         autoCapitalize="none"
         placeholder="amministrazione@azienda.it"
       />
-      <Text style={styles.hint}>Alla mail vengono allegati il file Excel e gli scontrini.</Text>
+      <Text style={styles.hint}>
+        Alla mail vengono allegati il file Excel e gli scontrini. L’app li cancella 6 mesi dopo l’invio:
+        conserva la mail.
+      </Text>
+      {trip.files_removed_at && <Text style={styles.warning}>Gli allegati di questa trasferta sono già stati rimossi.</Text>}
 
       <TouchableOpacity style={styles.sendBtn} onPress={send} disabled={sending || expenses.length === 0}>
         {sending
@@ -153,17 +156,17 @@ export default function SendReportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F2F2F7', paddingHorizontal: 16 },
+  container: { flex: 1, backgroundColor: '#F3F6F5', paddingHorizontal: 16 },
   center:    { flex: 1, justifyContent: 'center' },
   summary:   { backgroundColor: '#fff', borderRadius: 14, padding: 20, marginTop: 16, alignItems: 'center' },
-  name:      { fontSize: 18, fontWeight: '700', color: '#1C1C1E' },
-  detail:    { fontSize: 14, color: '#8E8E93', marginTop: 2 },
-  total:     { fontSize: 32, fontWeight: '800', color: '#1C1C1E', marginTop: 10 },
+  name:      { fontSize: 18, fontWeight: '700', color: '#14262A' },
+  detail:    { fontSize: 14, color: '#526368', marginTop: 2 },
+  total:     { fontSize: 32, fontWeight: '800', color: '#14262A', marginTop: 10 },
   warning:   { fontSize: 13, color: '#C93400', marginTop: 8 },
-  label:     { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginTop: 20, marginBottom: 6 },
-  input:     { backgroundColor: '#fff', borderRadius: 10, padding: 14, fontSize: 16, color: '#1C1C1E' },
-  hint:      { fontSize: 13, color: '#8E8E93', marginTop: 8 },
+  label:     { fontSize: 13, fontWeight: '600', color: '#526368', marginTop: 20, marginBottom: 6 },
+  input:     { backgroundColor: '#fff', borderRadius: 10, padding: 14, fontSize: 16, color: '#14262A' },
+  hint:      { fontSize: 13, color: '#526368', marginTop: 8 },
   sendBtn:   { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
-               marginTop: 28, backgroundColor: '#007AFF', borderRadius: 14, padding: 16 },
+               marginTop: 28, backgroundColor: '#0F5C63', borderRadius: 14, padding: 16 },
   sendText:  { color: '#fff', fontSize: 17, fontWeight: '700' },
 });

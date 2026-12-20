@@ -1,0 +1,25 @@
+name: Pulizia allegati
+
+on:
+  schedule:
+    - cron: '0 6 1 * *'  # il primo di ogni mese
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      CLEANUP_SECRET: ${{ secrets.CLEANUP_SECRET }}
+      # Si cancella davvero solo quando la variabile è "true".
+      DRY_RUN: ${{ vars.CLEANUP_ENABLED == 'true' && 'false' || 'true' }}
+    steps:
+      - name: Chiama la funzione
+        if: env.CLEANUP_SECRET != ''
+        run: |
+          curl -sS --fail-with-body -X POST "$SUPABASE_URL/functions/v1/cleanup-files" \
+            -H "x-cleanup-secret: $CLEANUP_SECRET" -H 'Content-Type: application/json' \
+            -d "{\"dryRun\": $DRY_RUN}"

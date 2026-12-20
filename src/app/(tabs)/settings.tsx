@@ -1,14 +1,17 @@
 import React, { useCallback, useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, Alert, ActivityIndicator, ScrollView, Image,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Image, Platform } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { getUser, UserProfile } from '../../lib/user';
 
+const SUPPORT_EMAIL = 'demferraro@gmail.com';
+
 export default function SettingsScreen() {
+  const router = useRouter();
   const [user, setUser]       = useState<UserProfile | null>(null);
   const [nome, setNome]       = useState('');
   const [cognome, setCognome] = useState('');
@@ -59,6 +62,13 @@ const meta = authUser?.user_metadata ?? {};
     load();
   };
 
+  const reportProblem = () => {
+    const subject = encodeURIComponent(`Scontrini ${Constants.expoConfig?.version ?? ''} - segnalazione`);
+    const body = encodeURIComponent(`Cosa stavo facendo:\n\nCosa è successo:\n\nTelefono Android ${Platform.Version}`);
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`)
+      .catch(() => Alert.alert('Mail non disponibile', `Scrivi a ${SUPPORT_EMAIL}.`));
+  };
+
   const logout = () => {
     Alert.alert('Esci', 'Vuoi uscire dall\'account?', [
       { text: 'Annulla', style: 'cancel' },
@@ -89,7 +99,7 @@ const meta = authUser?.user_metadata ?? {};
     );
   };
 
-  if (loading) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
+  if (loading) return <ActivityIndicator style={styles.center} size="large" color="#0F5C63" />;
 
   const initials = user ? `${user.nome[0] ?? ''}${user.cognome[0] ?? ''}`.toUpperCase() : '?';
 
@@ -106,7 +116,7 @@ const meta = authUser?.user_metadata ?? {};
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Profilo</Text>
+          <Text style={styles.sectionTitle}>I tuoi dati</Text>
           {!editing && (
             <TouchableOpacity onPress={() => setEditing(true)}>
               <Text style={styles.editBtn}>Modifica</Text>
@@ -138,13 +148,24 @@ const meta = authUser?.user_metadata ?? {};
       </View>
 
       <View style={styles.section}>
+        <TouchableOpacity style={styles.logoutBtn} onPress={() => router.push('/limits')}>
+          <Ionicons name="speedometer-outline" size={20} color="#0F5C63" />
+          <Text style={[styles.logoutText, { color: '#0F5C63' }]}>Massimali e auto</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.logoutBtn, { marginTop: 10 }]} onPress={reportProblem}>
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color="#0F5C63" />
+          <Text style={[styles.logoutText, { color: '#0F5C63' }]}>Segnala un problema</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.section}>
         <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
-          <Ionicons name="log-out-outline" size={20} color="#FF3B30" />
+          <Ionicons name="log-out-outline" size={20} color="#B3261E" />
           <Text style={styles.logoutText}>Esci dall&apos;account</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.deleteBtn} onPress={deleteAccount} disabled={deleting}>
           {deleting
-            ? <ActivityIndicator color="#FF3B30" size="small" />
+            ? <ActivityIndicator color="#B3261E" size="small" />
             : <Text style={styles.deleteText}>Elimina account</Text>
           }
         </TouchableOpacity>
@@ -168,44 +189,44 @@ function Row({ label, value, editing, onChangeText }: {
 }
 
 function Divider() {
-  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: '#E5E5EA', marginLeft: 16 }} />;
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: '#E6ECEB', marginLeft: 16 }} />;
 }
 
 const rowStyles = StyleSheet.create({
   row:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
-  label: { fontSize: 15, color: '#1C1C1E', width: 80 },
-  value: { flex: 1, fontSize: 15, color: '#8E8E93', textAlign: 'right' },
-  input: { flex: 1, fontSize: 15, color: '#1C1C1E', textAlign: 'right' },
+  label: { fontSize: 15, color: '#14262A', width: 80 },
+  value: { flex: 1, fontSize: 15, color: '#526368', textAlign: 'right' },
+  input: { flex: 1, fontSize: 15, color: '#14262A', textAlign: 'right' },
 });
 
 const styles = StyleSheet.create({
-  container:    { flex: 1, backgroundColor: '#F2F2F7' },
+  container:    { flex: 1, backgroundColor: '#F3F6F5' },
   center:       { flex: 1, justifyContent: 'center' },
   content:      { paddingBottom: 40 },
   avatarSection:{ alignItems: 'center', paddingTop: 32, paddingBottom: 24 },
-  avatar:       { width: 80, height: 80, borderRadius: 40, backgroundColor: '#007AFF',
+  avatar:       { width: 80, height: 80, borderRadius: 40, backgroundColor: '#0F5C63',
                   alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   avatarImg:    { width: 80, height: 80, borderRadius: 40, marginBottom: 12 },
   avatarText:   { color: '#fff', fontSize: 28, fontWeight: '700' },
-  fullName:     { fontSize: 20, fontWeight: '700', color: '#1C1C1E' },
-  emailText:    { fontSize: 14, color: '#8E8E93', marginTop: 4 },
+  fullName:     { fontSize: 20, fontWeight: '700', color: '#14262A' },
+  emailText:    { fontSize: 14, color: '#526368', marginTop: 4 },
   section:      { marginTop: 24, paddingHorizontal: 16 },
   sectionHeader:{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: '#8E8E93', textTransform: 'uppercase', letterSpacing: 0.5 },
-  editBtn:      { fontSize: 15, color: '#007AFF', fontWeight: '500' },
+  sectionTitle: { fontSize: 13, fontWeight: '600', color: '#526368', textTransform: 'uppercase', letterSpacing: 0.5 },
+  editBtn:      { fontSize: 15, color: '#0F5C63', fontWeight: '500' },
   card:         { backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden',
                   shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
                   shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
   editActions:  { flexDirection: 'row', gap: 10, marginTop: 12 },
-  cancelBtn:    { flex: 1, backgroundColor: '#E5E5EA', borderRadius: 12, padding: 14, alignItems: 'center' },
+  cancelBtn:    { flex: 1, backgroundColor: '#E6ECEB', borderRadius: 12, padding: 14, alignItems: 'center' },
   cancelBtnText:{ fontSize: 15, fontWeight: '600', color: '#3A3A3C' },
-  saveBtn:      { flex: 1, backgroundColor: '#007AFF', borderRadius: 12, padding: 14, alignItems: 'center' },
+  saveBtn:      { flex: 1, backgroundColor: '#0F5C63', borderRadius: 12, padding: 14, alignItems: 'center' },
   saveBtnText:  { fontSize: 15, fontWeight: '700', color: '#fff' },
   logoutBtn:    { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12,
                   padding: 16, gap: 10,
                   shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
                   shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
-  logoutText:   { fontSize: 15, fontWeight: '600', color: '#FF3B30' },
+  logoutText:   { fontSize: 15, fontWeight: '600', color: '#B3261E' },
   deleteBtn:    { alignItems: 'center', padding: 16, marginTop: 8 },
-  deleteText:   { fontSize: 14, color: '#FF3B30', textDecorationLine: 'underline' },
+  deleteText:   { fontSize: 14, color: '#B3261E', textDecorationLine: 'underline' },
 });

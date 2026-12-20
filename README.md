@@ -21,11 +21,16 @@ npm run lint
 
 ## Backend
 
-- `supabase/schema.sql`: schema di riferimento, per ricreare il progetto da zero.
+- `supabase/schema.sql`: schema di riferimento al 19/12/2026. Per ricreare il progetto, applicarlo e poi le migrazioni dal 20261220 in avanti.
 - `supabase/migrations/`: modifiche applicate allo schema esistente.
+- `scripts/backup.sh <project-ref>`: salva tabelle e file sul computer (il piano gratuito non ha backup).
 - `supabase/functions/`: `analyze-receipt` (richiede il secret `GEMINI_API_KEY`) e `delete-account`.
 
 Sul piano gratuito Supabase può mettere in pausa il progetto; il workflow `keep-alive` serve a evitarlo. Se fallisce, controlla che il progetto sia attivo.
+
+## Conservazione dei file
+
+Gli allegati di una trasferta inviata si cancellano dopo 6 mesi; i dati delle spese restano. Lo fa la funzione `cleanup-files`, chiamata ogni mese dal workflow **Pulizia allegati**. Richiede il secret `CLEANUP_SECRET`, sia in Supabase sia in GitHub. Finché la variabile `CLEANUP_ENABLED` del repository non è `true`, elenca soltanto cosa cancellerebbe.
 
 ## Rilascio
 

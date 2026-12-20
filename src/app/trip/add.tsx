@@ -1,23 +1,48 @@
-import React, { useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, Alert, ActivityIndicator, ScrollView,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { supabase, tripLabel } from '../../lib/supabase';
+import React, { useEffect, useState } from 'react';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, KeyboardAvoidingView } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { supabase, tripLabel } from '../../lib/supabase';
 import { getUser, ownerKey } from '../../lib/user';
 import { formatDate, fromISODate, toISODate } from '../../lib/format';
+import { colors } from '../../lib/theme';
 
-export default function NewTripScreen() {
-  const router = useRouter();
+/** Nuova trasferta, oppure modifica se riceve un id. */
+export default function TripFormScreen() {
+  const router     = useRouter();
+  const navigation = useNavigation();
+  const { id }     = useLocalSearchParams<{ id?: string }>();
 
   const [location, setLocation]   = useState('');
   const [start, setStart]         = useState(() => toISODate(new Date()));
   const [end, setEnd]             = useState(() => toISODate(new Date()));
   const [picking, setPicking]     = useState<'start' | 'end' | null>(null);
   const [eventName, setEventName] = useState('');
-  const [saving, setSaving]       = useState(false);
+  const [manager, setManager]     = useState('');
+  const [origin, setOrigin]       = useState('');
+  const [busy, setBusy]           = useState(!!id);
+
+  useEffect(() => {
+    if (!id) return;
+    navigation.setOptions({ title: 'Modifica trasferta' });
+    supabase.from('trips').select('*').eq('id', id).single().then(({ data, error }) => {
+      if (error) {
+        Alert.alert('Errore', 'Non riesco a caricare la trasferta.');
+        router.back();
+        return;
+      }
+      setLocation(data.location);
+      setEventName(data.event_name ?? '');
+      setManager(data.manager ?? '');
+      setOrigin(data.origin ?? '');
+      // Le trasferte più vecchie hanno solo mese e anno.
+      const fallback = `${data.year}-${String(data.month).padStart(2, '0')}-01`;
+      setStart(data.start_date ?? fallback);
+      setEnd(data.end_date ?? data.start_date ?? fallback);
+      setBusy(false);
+    });
+  }, [id, navigation, router]);
 
   const pick = (value: string) => {
     if (picking === 'start') {
@@ -28,75 +53,91 @@ export default function NewTripScreen() {
     }
   };
 
-  const create = async () => {
+  const save = async () => {
     if (!location.trim()) { Alert.alert('Luogo mancante', 'Inserisci il luogo della trasferta.'); return; }
 
-    setSaving(true);
+    setBusy(true);
     const year  = Number(start.slice(0, 4));
     const month = Number(start.slice(5, 7));
     const event_name = eventName.trim() || null;
     const name  = tripLabel({ location: location.trim(), year, month, event_name });
-    const user  = await getUser();
-    if (!user) { setSaving(false); Alert.alert('Errore', 'Sessione scaduta: accedi di nuovo.'); return; }
+    const values = {
+      name, location: location.trim(), year, month, event_name, start_date: start, end_date: end,
+      manager: manager.trim() || null, origin: origin.trim() || null,
+    };
 
-    const { error } = await supabase.from('trips').insert({
-      name,
-      // Lo slug è unico nel database tra tutti gli utenti: serve un suffisso.
-      slug: `${name.toLowerCase().replace(/[^a-z0-9-_]/g, '-')}-${Date.now().toString(36)}`,
-      location: location.trim(),
-      year,
-      month,
-      event_name,
-      start_date: start,
-      end_date: end,
-      status: 'open',
-      owner: ownerKey(user),
-    });
+    let error: unknown;
+    if (id) {
+      ({ error } = await supabase.from('trips').update(values).eq('id', id));
+    } else {
+      const user = await getUser();
+      if (!user) { setBusy(false); Alert.alert('Errore', 'Sessione scaduta: accedi di nuovo.'); return; }
+      ({ error } = await supabase.from('trips').insert({
+        ...values,
+        // Lo slug è unico nel database tra tutti gli utenti: serve un suffisso.
+        slug: `${name.toLowerCase().replace(/[^a-z0-9-_]/g, '-')}-${Date.now().toString(36)}`,
+        status: 'open',
+        owner: ownerKey(user),
+      }));
+    }
 
-    setSaving(false);
-    if (error) { Alert.alert('Errore', 'Trasferta non creata. Riprova.'); return; }
+    if (error) { setBusy(false); Alert.alert('Errore', 'Trasferta non salvata. Riprova.'); return; }
     router.back();
   };
 
   return (
-    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.label}>Luogo *</Text>
-      <TextInput style={styles.input} value={location} onChangeText={setLocation} placeholder="Es: Torino" autoFocus />
+    <KeyboardAvoidingView style={styles.container} behavior="padding" keyboardVerticalOffset={90}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <Text style={styles.label}>Luogo</Text>
+        <TextInput style={styles.input} value={location} onChangeText={setLocation} placeholder="Es: Torino" autoFocus={!id} />
 
-      {(['start', 'end'] as const).map(which => (
-        <React.Fragment key={which}>
-          <Text style={styles.label}>{which === 'start' ? 'Dal' : 'Al'}</Text>
-          <TouchableOpacity style={styles.input} onPress={() => setPicking(which)}>
-            <Text>{formatDate(which === 'start' ? start : end)}</Text>
-          </TouchableOpacity>
-        </React.Fragment>
-      ))}
-      {picking && (
-        <DateTimePicker
-          value={fromISODate(picking === 'start' ? start : end)}
-          mode="date"
-          onChange={(event, selected) => {
-            setPicking(null);
-            if (event.type !== 'dismissed' && selected) pick(toISODate(selected));
-          }}
-        />
-      )}
+        <View style={styles.dates}>
+          {(['start', 'end'] as const).map(which => (
+            <View key={which} style={styles.date}>
+              <Text style={styles.label}>{which === 'start' ? 'Dal' : 'Al'}</Text>
+              <TouchableOpacity style={styles.input} onPress={() => setPicking(which)}>
+                <Text style={styles.value}>{formatDate(which === 'start' ? start : end)}</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+        {picking && (
+          <DateTimePicker
+            value={fromISODate(picking === 'start' ? start : end)}
+            mode="date"
+            onChange={(event, selected) => {
+              setPicking(null);
+              if (event.type !== 'dismissed' && selected) pick(toISODate(selected));
+            }}
+          />
+        )}
 
-      <Text style={styles.label}>Nome evento (opzionale)</Text>
-      <TextInput style={styles.input} value={eventName} onChangeText={setEventName} placeholder="Es: WaveByVento" />
+        <Text style={styles.label}>Nome evento (facoltativo)</Text>
+        <TextInput style={styles.input} value={eventName} onChangeText={setEventName} placeholder="Es: conferenza annuale" />
 
-      <TouchableOpacity style={styles.btn} onPress={create} disabled={saving}>
-        {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Crea trasferta</Text>}
+        <Text style={styles.label}>Partenza da (facoltativo)</Text>
+        <TextInput style={styles.input} value={origin} onChangeText={setOrigin} placeholder="Es: Roma" />
+
+        <Text style={styles.label}>Responsabile (facoltativo)</Text>
+        <TextInput style={styles.input} value={manager} onChangeText={setManager} placeholder="Nome e cognome" />
+      </ScrollView>
+
+      <TouchableOpacity style={styles.btn} onPress={save} disabled={busy}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{id ? 'Salva' : 'Crea trasferta'}</Text>}
       </TouchableOpacity>
-      <View style={{ height: 40 }} />
-    </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container:       { flex: 1, backgroundColor: '#F2F2F7', padding: 20 },
-  label:           { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginBottom: 8, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5 },
-  input:           { backgroundColor: '#fff', borderRadius: 12, padding: 14, fontSize: 16 },
-  btn:             { marginTop: 28, backgroundColor: '#007AFF', borderRadius: 14, padding: 16, alignItems: 'center' },
-  btnText:         { color: '#fff', fontSize: 17, fontWeight: '700' },
+  container: { flex: 1, backgroundColor: colors.bg },
+  content:   { padding: 16 },
+  label:     { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 14, marginBottom: 6 },
+  input:     { backgroundColor: colors.card, borderRadius: 12, padding: 14, fontSize: 16, color: colors.ink },
+  value:     { fontSize: 16, color: colors.ink },
+  dates:     { flexDirection: 'row', gap: 10 },
+  date:      { flex: 1 },
+  btn:       { margin: 16, height: 56, borderRadius: 28, backgroundColor: colors.primary,
+               alignItems: 'center', justifyContent: 'center' },
+  btnText:   { color: '#fff', fontSize: 17, fontWeight: '800' },
 });

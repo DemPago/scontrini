@@ -1,17 +1,19 @@
 import React, { useCallback, useState } from 'react';
-import {
-  View, Text, FlatList, TouchableOpacity, ScrollView,
-  StyleSheet, Alert, ActivityIndicator, RefreshControl,
-} from 'react-native';
+import { View, FlatList, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, RefreshControl } from 'react-native';
+import { Text } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
-import { supabase, Expense, Trip, CATEGORIES } from '../../lib/supabase';
+import { supabase, Expense, Trip, CATEGORIES, CATEGORY_LABEL } from '../../lib/supabase';
+import { pathsOf } from '../../lib/receipts';
 import { deleteTrip, tripPeriod, tripStatus, tripTitle } from '../../lib/trips';
 import { formatAmount, formatDate } from '../../lib/format';
+import { categoryColors, colors } from '../../lib/theme';
+import { StatusPill } from '../../components/ui';
 
 const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
-  pranzo: 'restaurant-outline', cena: 'wine-outline', trasporto: 'train-outline',
-  hotel: 'bed-outline', altro: 'receipt-outline',
+  colazione: 'cafe-outline', pranzo: 'restaurant-outline', cena: 'wine-outline', treno_aereo: 'train-outline',
+  taxi: 'car-outline', mezzi: 'bus-outline', parcheggio: 'location-outline', auto: 'speedometer-outline',
+  trasporto: 'train-outline', hotel: 'bed-outline', altro: 'receipt-outline',
 };
 
 export default function TripScreen() {
@@ -19,24 +21,23 @@ export default function TripScreen() {
   const router     = useRouter();
   const navigation = useNavigation();
 
-  const [trip, setTrip]           = useState<Trip | null>(null);
-  const [expenses, setExpenses]   = useState<Expense[]>([]);
-  const [loading, setLoading]     = useState(true);
-  const [total, setTotal]         = useState(0);
+  const [trip, setTrip]         = useState<Trip | null>(null);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [loading, setLoading]   = useState(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    const [{ data: tripData, error: tripErr }, { data: expData }] = await Promise.all([
+    const [{ data: tripData, error: tripErr }, { data: expData, error: expErr }] = await Promise.all([
       supabase.from('trips').select('*').eq('id', id).single(),
       supabase.from('expenses').select('*').eq('trip_id', id).order('date', { ascending: false }),
     ]);
-    if (tripErr) { Alert.alert('Errore', tripErr.message); setLoading(false); return; }
-    if (tripData) {
-      setTrip(tripData);
-      navigation.setOptions({ title: tripTitle(tripData) });
+    if (tripErr || expErr) {
+      Alert.alert('Errore', 'Non riesco a caricare la trasferta. Controlla la connessione e riprova.');
+      setLoading(false);
+      return;
     }
-    setExpenses(expData ?? []);
-    setTotal((expData ?? []).reduce((s, e) => s + Number(e.amount), 0));
+    setTrip(tripData);
+    navigation.setOptions({ title: tripTitle(tripData) });
+    setExpenses(expData);
     setLoading(false);
   }, [id, navigation]);
 
@@ -45,27 +46,26 @@ export default function TripScreen() {
   const deleteExpense = (expense: Expense) => {
     Alert.alert('Elimina', `Eliminare la spesa di ${formatAmount(Number(expense.amount))}?`, [
       { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Elimina', style: 'destructive', onPress: async () => {
+      { text: 'Elimina', style: 'destructive', onPress: async () => {
+          const { data: extra } = await supabase
+            .from('expense_attachments').select('path').eq('expense_id', expense.id);
+          const paths = pathsOf({ ...expense, expense_attachments: extra });
           const { error } = await supabase.from('expenses').delete().eq('id', expense.id);
           if (error) Alert.alert('Errore', 'Spesa non eliminata. Riprova.');
-          else if (expense.receipt_path) await supabase.storage.from('receipts').remove([expense.receipt_path]);
+          else if (paths.length) await supabase.storage.from('receipts').remove(paths);
           load();
-        },
-      },
+      } },
     ]);
   };
 
-  const update = async (values: Partial<Trip>) => {
-    const { error } = await supabase.from('trips').update(values).eq('id', id);
-    if (error) Alert.alert('Errore', 'Modifica non salvata. Riprova.');
-    load();
-  };
-
   const reopenTrip = () => {
-    Alert.alert('Riapri trasferta', 'Vuoi riaprirla per modificare le spese? Andrà inviata di nuovo.', [
+    Alert.alert('Riapri trasferta', 'Serve solo per correggere un errore: poi andrà inviata di nuovo.', [
       { text: 'Annulla', style: 'cancel' },
-      { text: 'Riapri', onPress: () => update({ status: 'open', sent_at: null, reimbursed_at: null }) },
+      { text: 'Riapri', onPress: async () => {
+          const { error } = await supabase.from('trips').update({ status: 'open', sent_at: null }).eq('id', id);
+          if (error) Alert.alert('Errore', 'Modifica non salvata. Riprova.');
+          load();
+      } },
     ]);
   };
 
@@ -84,41 +84,56 @@ export default function TripScreen() {
     ]);
   };
 
-  const send = () => router.push({ pathname: '/export/[id]', params: { id } });
+  if (loading) return <ActivityIndicator style={styles.center} size="large" color={colors.primary} />;
+  if (!trip) return null;
 
-  if (loading) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
-
-  const isClosed = trip?.status === 'closed';
-
-  const categoryTotals = CATEGORIES.map(cat => ({
-    cat,
-    total: expenses.filter(e => e.category === cat).reduce((s, e) => s + Number(e.amount), 0),
-  })).filter(c => c.total > 0);
+  const sent    = trip.status === 'closed';
+  const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const byCategory = [...CATEGORIES, 'trasporto' as const]
+    .map(cat => ({ cat, total: expenses.filter(e => e.category === cat).reduce((s, e) => s + Number(e.amount), 0) }))
+    .filter(c => c.total > 0);
+  const missing = sent ? [] : expenses.filter(e => !e.receipt_path && e.category !== 'auto');
+  const edit    = (e: Expense) => router.push({ pathname: '/expense/edit', params: { expenseId: e.id } });
 
   const header = (
     <>
-      <View style={[styles.totalBanner, isClosed && styles.totalBannerClosed]}>
-        <View style={styles.totalRow}>
-          <View>
-            <Text style={styles.totalLabel}>{trip ? `${tripStatus(trip)} · ${tripPeriod(trip)}` : ''}</Text>
-            <Text style={styles.totalAmount}>{formatAmount(total)}</Text>
-          </View>
-          <View style={styles.totalCountBox}>
-            <Text style={styles.totalCountNum}>{expenses.length}</Text>
-            <Text style={styles.totalCountLabel}>{expenses.length === 1 ? 'spesa' : 'spese'}</Text>
-          </View>
+      <View style={styles.summary}>
+        <View style={styles.summaryRow}>
+          <Text style={styles.total}>{formatAmount(total)}</Text>
+          <StatusPill status={tripStatus(trip)} />
         </View>
-      </View>
-      {categoryTotals.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryRow} contentContainerStyle={styles.categoryRowContent}>
-          {categoryTotals.map(({ cat, total: t }) => (
-            <View key={cat} style={styles.categoryChip}>
-              <Ionicons name={CATEGORY_ICON[cat] ?? 'receipt-outline'} size={18} color="#007AFF" />
-              <Text style={styles.categoryAmount}>{formatAmount(t)}</Text>
-              <Text style={styles.categoryName}>{cat}</Text>
+        {trip.files_removed_at && <Text style={styles.period}>Allegati rimossi dopo 6 mesi dall’invio.</Text>}
+        <View style={styles.summaryRow}>
+          <Text style={styles.period}>{tripPeriod(trip)}</Text>
+          {!sent && (
+            <TouchableOpacity style={styles.link} onPress={() => router.push({ pathname: '/trip/add', params: { id } })}>
+              <Text style={styles.linkText}>Modifica</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {byCategory.length > 0 && (
+          <>
+            <View style={styles.bar}>
+              {byCategory.map(c => <View key={c.cat} style={{ flex: c.total, backgroundColor: categoryColors[c.cat] }} />)}
             </View>
-          ))}
-        </ScrollView>
+            <View style={styles.legend}>
+              {byCategory.map(c => (
+                <View key={c.cat} style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: categoryColors[c.cat] }]} />
+                  <Text style={styles.legendText}>{CATEGORY_LABEL[c.cat]} {formatAmount(c.total)}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+      </View>
+      {missing.length > 0 && (
+        <TouchableOpacity style={styles.warning} onPress={() => edit(missing[0])}>
+          <Ionicons name="warning-outline" size={20} color={colors.warnInk} />
+          <Text style={styles.warningText}>
+            {missing.length === 1 ? '1 spesa senza allegato' : `${missing.length} spese senza allegato`} · Aggiungi
+          </Text>
+        </TouchableOpacity>
       )}
     </>
   );
@@ -128,115 +143,106 @@ export default function TripScreen() {
       <FlatList
         data={expenses}
         keyExtractor={e => e.id}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
-        ListFooterComponent={
-          <TouchableOpacity onPress={confirmDeleteTrip} style={{ padding: 20, alignItems: 'center' }}>
-            <Text style={{ color: '#FF3B30' }}>Elimina trasferta</Text>
-          </TouchableOpacity>
-        }
+        refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.primary} />}
         ListHeaderComponent={header}
-        ListEmptyComponent={
-          <Text style={styles.empty}>Nessuna spesa ancora.{'\n'}Premi + per aggiungerne una.</Text>
+        ListEmptyComponent={<Text style={styles.empty}>Nessuna spesa ancora.{'\n'}Premi + per aggiungerne una.</Text>}
+        ListFooterComponent={
+          <TouchableOpacity style={styles.footer} onPress={confirmDeleteTrip}>
+            <Text style={styles.danger}>Elimina trasferta</Text>
+          </TouchableOpacity>
         }
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.card}
             onPress={() => {
-              if (isClosed) { Alert.alert('Trasferta chiusa', 'Riapri la trasferta per modificare le spese.'); return; }
-              router.push({ pathname: '/expense/edit', params: { expenseId: item.id } });
+              if (sent) { Alert.alert('Trasferta inviata', 'Per correggere una spesa riapri la trasferta.'); return; }
+              edit(item);
             }}
-            onLongPress={() => !isClosed && deleteExpense(item)}
+            onLongPress={() => !sent && deleteExpense(item)}
           >
-            <View style={styles.cardIconWrap}>
-              <Ionicons name={CATEGORY_ICON[item.category] ?? 'receipt-outline'} size={20} color="#007AFF" />
+            <View style={styles.icon}>
+              <Ionicons name={CATEGORY_ICON[item.category] ?? 'receipt-outline'} size={20} color={colors.primary} />
             </View>
-            <View style={styles.cardBody}>
-              <Text style={styles.cardCategory}>{item.category}</Text>
-              <Text style={styles.cardDate}>{formatDate(item.date)}{item.notes ? ` · ${item.notes}` : ''}</Text>
+            <View style={styles.body}>
+              <Text style={styles.category}>{CATEGORY_LABEL[item.category]}</Text>
+              <Text style={styles.detail} numberOfLines={1}>
+                {formatDate(item.date)}{item.notes ? ` · ${item.notes}` : ''}
+              </Text>
+              {!sent && !item.receipt_path && item.category !== 'auto' && <Text style={styles.noFile}>manca l’allegato</Text>}
             </View>
-            <Text style={styles.cardAmount}>{formatAmount(Number(item.amount))}</Text>
+            <Text style={styles.amount}>{formatAmount(Number(item.amount))}</Text>
           </TouchableOpacity>
         )}
       />
 
-      {!isClosed && (
-        <>
-          {expenses.length > 0 && (
-            <View style={styles.closedActions}>
-              <TouchableOpacity style={styles.exportBar} onPress={send}>
-                <Ionicons name="send-outline" size={20} color="#fff" />
-                <Text style={styles.exportBarText}>Invia nota spese</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          <TouchableOpacity
-            style={[styles.fab, expenses.length > 0 && { bottom: 100 }]}
-            onPress={() => router.push({ pathname: '/expense/add', params: { tripId: id } })}
-          >
-            <Ionicons name="add" size={30} color="#fff" />
-          </TouchableOpacity>
-        </>
-      )}
-
-      {isClosed && (
-        <View style={styles.closedActions}>
-          {trip?.sent_at && !trip.reimbursed_at && (
-            <TouchableOpacity style={styles.exportBar} onPress={() => update({ reimbursed_at: new Date().toISOString() })}>
-              <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-              <Text style={styles.exportBarText}>Segna come rimborsata</Text>
+      <View style={styles.actions}>
+        {sent ? (
+          <>
+            <TouchableOpacity style={styles.secondary} onPress={reopenTrip}>
+              <Text style={styles.linkText}>Riapri</Text>
             </TouchableOpacity>
-          )}
-          <TouchableOpacity style={styles.reopenBar} onPress={send}>
-            <Ionicons name="send-outline" size={20} color="#007AFF" />
-            <Text style={styles.reopenBarText}>{trip?.sent_at ? 'Invia di nuovo' : 'Invia nota spese'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.reopenBar} onPress={reopenTrip}>
-            <Ionicons name="lock-open-outline" size={20} color="#007AFF" />
-            <Text style={styles.reopenBarText}>Riapri trasferta</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+            <TouchableOpacity style={styles.primary} onPress={() => router.push({ pathname: '/export/[id]', params: { id } })}>
+              <Ionicons name="send-outline" size={20} color="#fff" />
+              <Text style={styles.primaryText}>Invia di nuovo</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <TouchableOpacity
+              style={expenses.length ? styles.add : styles.primary}
+              accessibilityLabel="Aggiungi spesa"
+              onPress={() => router.push({ pathname: '/expense/add', params: { tripId: id } })}
+            >
+              <Ionicons name="add" size={26} color={expenses.length ? colors.primary : '#fff'} />
+              {!expenses.length && <Text style={styles.primaryText}>Aggiungi spesa</Text>}
+            </TouchableOpacity>
+            {expenses.length > 0 && (
+              <TouchableOpacity style={styles.primary} onPress={() => router.push({ pathname: '/export/[id]', params: { id } })}>
+                <Ionicons name="send-outline" size={20} color="#fff" />
+                <Text style={styles.primaryText}>Invia nota spese</Text>
+              </TouchableOpacity>
+            )}
+          </>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container:         { flex: 1, backgroundColor: '#F2F2F7' },
-  center:            { flex: 1, justifyContent: 'center' },
-  totalBanner:       { backgroundColor: '#007AFF', paddingVertical: 18, paddingHorizontal: 20 },
-  totalBannerClosed: { backgroundColor: '#636366' },
-  totalRow:          { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  totalLabel:        { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '500', marginBottom: 2 },
-  totalAmount:       { color: '#fff', fontSize: 32, fontWeight: '700', letterSpacing: -0.5 },
-  totalCountBox:     { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  totalCountNum:     { color: '#fff', fontSize: 22, fontWeight: '700' },
-  totalCountLabel:   { color: 'rgba(255,255,255,0.75)', fontSize: 11, marginTop: 1 },
-  categoryRow:       { backgroundColor: '#fff', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E5E5EA' },
-  categoryRowContent:{ paddingHorizontal: 14, paddingVertical: 12, gap: 10, flexDirection: 'row' },
-  categoryChip:      { alignItems: 'center', backgroundColor: '#F2F2F7', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, minWidth: 72 },
-  categoryEmoji:     { fontSize: 20 },
-  categoryName:      { fontSize: 10, color: '#8E8E93', marginTop: 3, textTransform: 'capitalize', fontWeight: '500' },
-  categoryAmount:    { fontSize: 13, fontWeight: '700', color: '#1C1C1E', marginTop: 2 },
-  card:              { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 16, marginTop: 10, borderRadius: 14, padding: 14,
-                       shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2 },
-  cardIconWrap:      { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EAF2FF',
-                       alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  cardBody:          { flex: 1 },
-  cardCategory:      { fontSize: 15, fontWeight: '600', color: '#1C1C1E', textTransform: 'capitalize' },
-  cardDate:          { fontSize: 12, color: '#8E8E93', marginTop: 2 },
-  cardNotes:         { fontSize: 12, color: '#AEAEB2', marginTop: 2 },
-  cardAmount:        { fontSize: 17, fontWeight: '700', color: '#007AFF' },
-  empty:             { textAlign: 'center', color: '#C7C7CC', marginTop: 60, lineHeight: 24, fontSize: 15 },
-  fab:               { position: 'absolute', bottom: 92, right: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: '#007AFF', alignItems: 'center', justifyContent: 'center',
-                       shadowColor: '#007AFF', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
-  fabText:           { color: '#fff', fontSize: 26, lineHeight: 30 },
-  closedActions:     { gap: 10, margin: 16 },
-  exportBar:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                       backgroundColor: '#007AFF', borderRadius: 14, padding: 16,
-                       shadowColor: '#007AFF', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
-  exportBarText:     { color: '#fff', fontSize: 16, fontWeight: '700' },
-  reopenBar:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                       backgroundColor: '#fff', borderRadius: 14, padding: 14,
-                       borderWidth: 1.5, borderColor: '#007AFF' },
-  reopenBarText:     { color: '#007AFF', fontSize: 15, fontWeight: '600' },
+  container:   { flex: 1, backgroundColor: colors.bg },
+  center:      { flex: 1, justifyContent: 'center' },
+  summary:     { margin: 16, backgroundColor: colors.card, borderRadius: 24, padding: 20, gap: 10 },
+  summaryRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  total:       { fontSize: 40, fontWeight: '800', color: colors.ink },
+  period:      { fontSize: 14, color: colors.muted },
+  link:        { minHeight: 44, justifyContent: 'center', paddingLeft: 16 },
+  linkText:    { color: colors.primary, fontSize: 15, fontWeight: '800' },
+  bar:         { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2 },
+  legend:      { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  legendItem:  { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot:         { width: 10, height: 10, borderRadius: 3 },
+  legendText:  { fontSize: 13, color: colors.ink },
+  warning:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 12,
+                 minHeight: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.warnBg },
+  warningText: { color: colors.warnInk, fontWeight: '700' },
+  card:        { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card,
+                 marginHorizontal: 16, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
+  icon:        { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  body:        { flex: 1 },
+  category:    { fontSize: 15, fontWeight: '700', color: colors.ink },
+  detail:      { fontSize: 12, color: colors.muted },
+  noFile:      { fontSize: 12, color: '#8A4B00', fontWeight: '700' },
+  amount:      { fontSize: 16, fontWeight: '800', color: colors.ink },
+  empty:       { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 40 },
+  footer:      { padding: 20, alignItems: 'center' },
+  danger:      { color: colors.danger },
+  actions:     { flexDirection: 'row', gap: 10, padding: 16 },
+  add:         { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.primary,
+                 backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  secondary:   { height: 56, paddingHorizontal: 22, borderRadius: 28, borderWidth: 2, borderColor: colors.primary,
+                 backgroundColor: colors.card, justifyContent: 'center' },
+  primary:     { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.primary, flexDirection: 'row',
+                 gap: 10, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: '#fff', fontSize: 17, fontWeight: '800' },
 });
