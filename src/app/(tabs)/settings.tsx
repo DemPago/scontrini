@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Image, Platform } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image, Platform } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
@@ -7,6 +7,7 @@ import * as Linking from 'expo-linking';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { getUser, UserProfile } from '../../lib/user';
+import { KeyboardScreen } from '../../components/KeyboardScreen';
 
 const SUPPORT_EMAIL = 'demferraro@gmail.com';
 
@@ -104,7 +105,7 @@ const meta = authUser?.user_metadata ?? {};
   const initials = user ? `${user.nome[0] ?? ''}${user.cognome[0] ?? ''}`.toUpperCase() : '?';
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardScreen style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.avatarSection}>
         {avatarUrl
           ? <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
@@ -169,8 +170,9 @@ const meta = authUser?.user_metadata ?? {};
             : <Text style={styles.deleteText}>Elimina account</Text>
           }
         </TouchableOpacity>
+        <Text style={styles.credits}>Elenco delle città: GeoNames.org, licenza CC BY 4.0</Text>
       </View>
-    </ScrollView>
+    </KeyboardScreen>
   );
 }
 
@@ -227,6 +229,7 @@ const styles = StyleSheet.create({
                   shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
                   shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
   logoutText:   { fontSize: 15, fontWeight: '600', color: '#B3261E' },
+  credits:      { textAlign: 'center', fontSize: 11, color: '#526368', marginTop: 16 },
   deleteBtn:    { alignItems: 'center', padding: 16, marginTop: 8 },
   deleteText:   { fontSize: 14, color: '#B3261E', textDecorationLine: 'underline' },
 });

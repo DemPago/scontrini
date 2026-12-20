@@ -1,14 +1,11 @@
 import * as XLSX from 'xlsx';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Trip, Expense, tripFileName, CATEGORY_LABEL } from './supabase';
+import { Trip, Expense, CATEGORY_LABEL } from './supabase';
+import { reportName } from './fileNames';
 import { UserProfile } from './user';
 import { formatDate } from './format';
 import { downloadReceipt, extensionOf, pathsOf } from './receipts';
 import { tripPeriod, tripTitle } from './trips';
-
-/** Accenti, spazi e simboli non sono ammessi nei percorsi dello storage. */
-const safeName = (name: string) =>
-  name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
 
 /** Crea l'Excel e scarica gli scontrini da allegare alla mail; conta quelli non recuperabili. */
 export async function buildReport(
@@ -19,6 +16,7 @@ export async function buildReport(
   await FileSystem.deleteAsync(dir, { idempotent: true });
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
 
+  const base = reportName(trip, user);
   const sorted = [...expenses].sort((a, b) => a.date.localeCompare(b.date));
   const receipts: string[] = [];
   let missing = 0;
@@ -38,7 +36,7 @@ export async function buildReport(
   for (const [i, e] of sorted.entries()) {
     const names: string[] = [];
     for (const [j, path] of pathsOf(e).entries()) {
-      const name = `scontrino_${String(i + 1).padStart(2, '0')}${j ? `_${j + 1}` : ''}_${e.date}.${extensionOf(path)}`;
+      const name = `${base}_${String(i + 1).padStart(2, '0')}${j ? `-${j + 1}` : ''}.${extensionOf(path)}`;
       try {
         await downloadReceipt(path, `${dir}${name}`);
         receipts.push(`${dir}${name}`);
@@ -64,8 +62,7 @@ export async function buildReport(
   XLSX.utils.book_append_sheet(book, sheet, 'Spese');
   const base64 = XLSX.write(book, { type: 'base64', bookType: 'xlsx' });
 
-  const filename  = safeName(tripFileName(trip, user.cognome));
-  const localPath = `${dir}${filename}`;
+  const localPath = `${dir}${base}.xlsx`;
   await FileSystem.writeAsStringAsync(localPath, base64, { encoding: FileSystem.EncodingType.Base64 });
 
   return { attachments: [localPath, ...receipts], missing };

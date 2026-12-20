@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Image } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image } from 'react-native';
 import { Text, TextInput } from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -13,6 +13,7 @@ import { getUser } from '../lib/user';
 import { Attachment, analyzeReceipt, isImage, pathsOf, signedReceiptUrl, uploadReceipt } from '../lib/receipts';
 import { formatAmount, formatDate, fromISODate, parseAmount, toISODate } from '../lib/format';
 import { tripTitle } from '../lib/trips';
+import { KeyboardScreen } from './KeyboardScreen';
 
 /** Un allegato già salvato (path) oppure appena scelto. */
 type Item = Attachment & { path?: string };
@@ -233,7 +234,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
   if (loading) return <ActivityIndicator style={styles.center} size="large" color="#0F5C63" />;
 
   return (
-    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
+    <KeyboardScreen style={styles.container}>
       <Text style={styles.label}>Allegati: scontrino, ricevuta POS, PDF</Text>
       <View style={styles.thumbs}>
         {items.map((item, index) => (
@@ -336,7 +337,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
         </TouchableOpacity>
       )}
       <View style={{ height: 40 }} />
-    </ScrollView>
+    </KeyboardScreen>
   );
 }
 
