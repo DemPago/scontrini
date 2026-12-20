@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, Alert, ActivityIndicator, Image,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Image } from 'react-native';
+import { Text, TextInput } from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -178,7 +176,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
     ]);
   };
 
-  if (loading) return <ActivityIndicator style={styles.center} size="large" color="#007AFF" />;
+  if (loading) return <ActivityIndicator style={styles.center} size="large" color="#0F5C63" />;
 
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
@@ -186,7 +184,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
         {attachment && isImage(attachment.name)
           ? <Image source={{ uri: attachment.uri }} style={styles.preview} />
           : <View style={styles.placeholder}>
-              <Ionicons name={attachment ? 'document-text-outline' : 'receipt-outline'} size={32} color="#8E8E93" />
+              <Ionicons name={attachment ? 'document-text-outline' : 'receipt-outline'} size={32} color="#526368" />
               <Text style={styles.placeholderText} numberOfLines={2}>{attachment?.name ?? 'Nessuno scontrino'}</Text>
             </View>
         }
@@ -204,7 +202,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
 
       {analyzing && (
         <View style={styles.analyzing}>
-          <ActivityIndicator size="small" color="#007AFF" />
+          <ActivityIndicator size="small" color="#0F5C63" />
           <Text style={styles.analyzingText}>Leggo lo scontrino…</Text>
         </View>
       )}
@@ -269,30 +267,30 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
 }
 
 const styles = StyleSheet.create({
-  container:       { flex: 1, backgroundColor: '#F2F2F7', paddingHorizontal: 16 },
+  container:       { flex: 1, backgroundColor: '#F3F6F5', paddingHorizontal: 16 },
   center:          { flex: 1, justifyContent: 'center' },
   photoRow:        { flexDirection: 'row', gap: 12, marginTop: 16 },
   preview:         { width: 140, height: 180, borderRadius: 12 },
-  placeholder:     { width: 140, height: 180, borderRadius: 12, backgroundColor: '#E5E5EA',
+  placeholder:     { width: 140, height: 180, borderRadius: 12, backgroundColor: '#E6ECEB',
                      alignItems: 'center', justifyContent: 'center', padding: 8, gap: 8 },
-  placeholderText: { fontSize: 13, color: '#8E8E93', textAlign: 'center' },
+  placeholderText: { fontSize: 13, color: '#526368', textAlign: 'center' },
   photoButtons:    { flex: 1, justifyContent: 'center', gap: 8 },
-  photoBtn:        { flexDirection: 'row', gap: 6, backgroundColor: '#007AFF', borderRadius: 10,
+  photoBtn:        { flexDirection: 'row', gap: 6, backgroundColor: '#0F5C63', borderRadius: 10,
                      padding: 12, alignItems: 'center', justifyContent: 'center' },
   photoBtnText:    { color: '#fff', fontWeight: '600' },
-  removeText:      { color: '#FF3B30', textAlign: 'center', fontSize: 14, paddingVertical: 4 },
+  removeText:      { color: '#B3261E', textAlign: 'center', fontSize: 14, paddingVertical: 4 },
   analyzing:       { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'center' },
-  analyzingText:   { color: '#007AFF' },
-  label:           { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginTop: 18, marginBottom: 6 },
-  input:           { backgroundColor: '#fff', borderRadius: 10, padding: 14, fontSize: 16, color: '#1C1C1E' },
-  dateText:        { fontSize: 16, color: '#1C1C1E' },
+  analyzingText:   { color: '#0F5C63' },
+  label:           { fontSize: 13, fontWeight: '600', color: '#526368', marginTop: 18, marginBottom: 6 },
+  input:           { backgroundColor: '#fff', borderRadius: 10, padding: 14, fontSize: 16, color: '#14262A' },
+  dateText:        { fontSize: 16, color: '#14262A' },
   notes:           { height: 80, textAlignVertical: 'top' },
   chips:           { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip:            { backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
-  chipActive:      { backgroundColor: '#007AFF' },
-  chipText:        { color: '#1C1C1E' },
+  chipActive:      { backgroundColor: '#0F5C63' },
+  chipText:        { color: '#14262A' },
   chipTextActive:  { color: '#fff', fontWeight: '600' },
-  saveBtn:         { backgroundColor: '#007AFF', borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 24 },
+  saveBtn:         { backgroundColor: '#0F5C63', borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 24 },
   disabled:        { opacity: 0.5 },
   saveText:        { color: '#fff', fontSize: 17, fontWeight: '700' },
   deleteBtn:       { marginTop: 16 },

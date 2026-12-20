@@ -9,11 +9,8 @@ export function tripPeriod(t: Trip): string {
   return `${formatDate(t.start_date)} – ${formatDate(t.end_date)}`;
 }
 
-export function tripStatus(t: Trip): string {
-  if (t.reimbursed_at) return 'Rimborsata';
-  if (t.sent_at) return 'Inviata';
-  return t.status === 'closed' ? 'Chiusa' : 'Da inviare';
-}
+/** L'invio chiude la trasferta: "Inviata" è lo stato finale. */
+export const tripStatus = (t: Trip) => (t.status === 'closed' ? 'Inviata' : 'In corso');
 
 /** Elimina trasferta, spese e file collegati. Lancia un errore se qualcosa fallisce. */
 export async function deleteTrip(trip: Trip): Promise<void> {

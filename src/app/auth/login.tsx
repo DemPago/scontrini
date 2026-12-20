@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View, Text, TouchableOpacity, StyleSheet,
-  Alert, ActivityIndicator, Animated,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Animated } from 'react-native';
+import { Text } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -148,7 +146,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:        { flex: 1, backgroundColor: '#007AFF' },
+  container:        { flex: 1, backgroundColor: '#0F5C63' },
   progressTrack:    { position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.3)', zIndex: 10 },
   progressBar:      { height: 3, backgroundColor: '#fff' },
   hero:             { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -156,15 +154,15 @@ const styles = StyleSheet.create({
   title:            { fontSize: 36, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
   heroSub:          { fontSize: 16, color: 'rgba(255,255,255,0.75)', marginTop: 6, fontWeight: '500' },
   card:             { backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 32, paddingBottom: 48 },
-  cardTitle:        { fontSize: 20, fontWeight: '700', color: '#1C1C1E', marginBottom: 8 },
-  sub:              { fontSize: 14, color: '#8E8E93', lineHeight: 20, marginBottom: 28 },
-  googleBtn:        { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F2F2F7',
+  cardTitle:        { fontSize: 20, fontWeight: '700', color: '#14262A', marginBottom: 8 },
+  sub:              { fontSize: 14, color: '#526368', lineHeight: 20, marginBottom: 28 },
+  googleBtn:        { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F3F6F5',
                       borderRadius: 14, paddingVertical: 15, paddingHorizontal: 20, gap: 10, justifyContent: 'center' },
   googleBtnDisabled:{ opacity: 0.8 },
   googleLogo:       { flexDirection: 'row' },
   g:                { fontSize: 17, fontWeight: '700' },
-  googleText:       { fontSize: 16, fontWeight: '600', color: '#1C1C1E', letterSpacing: 0.1 },
+  googleText:       { fontSize: 16, fontWeight: '600', color: '#14262A', letterSpacing: 0.1 },
   successBox:       { alignItems: 'center', paddingVertical: 16, gap: 8 },
-  successTitle:     { fontSize: 22, fontWeight: '700', color: '#1C1C1E' },
-  successSub:       { fontSize: 15, color: '#8E8E93' },
+  successTitle:     { fontSize: 22, fontWeight: '700', color: '#14262A' },
+  successSub:       { fontSize: 15, color: '#526368' },
 });

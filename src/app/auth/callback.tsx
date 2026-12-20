@@ -19,8 +19,8 @@ export default function AuthCallbackScreen() {
   }, [params.code, router]);
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f2f7' }}>
-      <ActivityIndicator size="large" color="#007AFF" />
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F3F6F5' }}>
+      <ActivityIndicator size="large" color="#0F5C63" />
     </View>
   );
 }
