@@ -9,12 +9,10 @@ export default function TabsLayout() {
         tabBarActiveTintColor: '#0F5C63',
         tabBarInactiveTintColor: '#526368',
         tabBarStyle: { backgroundColor: '#fff', borderTopColor: '#E6ECEB' },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
+        tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.bold },
         headerStyle: { backgroundColor: '#fff' },
         headerShadowVisible: false,
-        headerTitleStyle: { fontFamily: fonts.heavy },
-        tabBarLabelStyle: { fontFamily: fonts.bold },
-        headerTitleStyle: { fontWeight: '700', fontSize: 17, color: '#000' },
+        headerTitleStyle: { fontFamily: fonts.heavy, fontSize: 18, color: '#14262A' },
       }}
     >
       <Tabs.Screen
