@@ -1,10 +1,14 @@
 import React, { useCallback, useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Image, Platform } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { getUser, UserProfile } from '../../lib/user';
+
+const SUPPORT_EMAIL = 'demferraro@gmail.com';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -56,6 +60,13 @@ const meta = authUser?.user_metadata ?? {};
     if (error) { Alert.alert('Errore', error.message); return; }
     setEditing(false);
     load();
+  };
+
+  const reportProblem = () => {
+    const subject = encodeURIComponent(`Scontrini ${Constants.expoConfig?.version ?? ''} - segnalazione`);
+    const body = encodeURIComponent(`Cosa stavo facendo:\n\nCosa è successo:\n\nTelefono Android ${Platform.Version}`);
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`)
+      .catch(() => Alert.alert('Mail non disponibile', `Scrivi a ${SUPPORT_EMAIL}.`));
   };
 
   const logout = () => {
@@ -140,6 +151,10 @@ const meta = authUser?.user_metadata ?? {};
         <TouchableOpacity style={styles.logoutBtn} onPress={() => router.push('/limits')}>
           <Ionicons name="speedometer-outline" size={20} color="#0F5C63" />
           <Text style={[styles.logoutText, { color: '#0F5C63' }]}>Massimali e auto</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.logoutBtn, { marginTop: 10 }]} onPress={reportProblem}>
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color="#0F5C63" />
+          <Text style={[styles.logoutText, { color: '#0F5C63' }]}>Segnala un problema</Text>
         </TouchableOpacity>
       </View>
 

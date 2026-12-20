@@ -5,6 +5,7 @@ import {
   useFonts, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
 import { supabase } from '../lib/supabase';
+import { homeRoute } from '../lib/homeRoute';
 import { fonts } from '../components/Text';
 
 export default function RootLayout() {
@@ -17,10 +18,7 @@ export default function RootLayout() {
       if (userId === current) return;
       current = userId;
       if (!userId) { setRedirectTo('/auth/login'); return; }
-      // Al primo accesso si propongono massimali e auto.
-      const { data, error } = await supabase
-        .from('user_settings').select('user_id').eq('user_id', userId).maybeSingle();
-      setRedirectTo(!error && !data ? '/limits?first=1' : '/');
+      setRedirectTo(await homeRoute(userId));
     };
 
     // Fuori dal callback: chiamare Supabase dentro onAuthStateChange può bloccare il client.
