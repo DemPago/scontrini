@@ -11,14 +11,21 @@ export default function RootLayout() {
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
   useEffect(() => {
-    const getRedirect = (session: unknown) => (session ? '/' : '/auth/login');
+    let current: string | null | undefined;
+    const route = async (userId: string | null) => {
+      // Solo quando cambia utente: i rinnovi del token non devono spostare di schermata.
+      if (userId === current) return;
+      current = userId;
+      if (!userId) { setRedirectTo('/auth/login'); return; }
+      // Al primo accesso si propongono massimali e auto.
+      const { data, error } = await supabase
+        .from('user_settings').select('user_id').eq('user_id', userId).maybeSingle();
+      setRedirectTo(!error && !data ? '/limits?first=1' : '/');
+    };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setRedirectTo(getRedirect(session));
-    });
-
+    // Fuori dal callback: chiamare Supabase dentro onAuthStateChange può bloccare il client.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setRedirectTo(getRedirect(session));
+      setTimeout(() => route(session?.user.id ?? null), 0);
     });
 
     return () => subscription.unsubscribe();
@@ -41,6 +48,7 @@ export default function RootLayout() {
       <Stack.Screen name="trip/add"           options={{ title: 'Nuova trasferta', presentation: 'modal' }} />
       <Stack.Screen name="expense/add"        options={{ title: 'Aggiungi spesa', presentation: 'modal' }} />
       <Stack.Screen name="expense/edit"       options={{ title: 'Modifica spesa', presentation: 'modal' }} />
+      <Stack.Screen name="limits"             options={{ title: 'Massimali e auto' }} />
       <Stack.Screen name="export/[id]"        options={{ title: 'Invia nota spese' }} />
       <Stack.Screen name="auth/login"         options={{ headerShown: false }} />
       <Stack.Screen name="auth/callback"      options={{ headerShown: false }} />

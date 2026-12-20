@@ -3,15 +3,17 @@ import { View, FlatList, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
 import { Text } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
-import { supabase, Expense, Trip, CATEGORIES } from '../../lib/supabase';
+import { supabase, Expense, Trip, CATEGORIES, CATEGORY_LABEL } from '../../lib/supabase';
+import { pathsOf } from '../../lib/receipts';
 import { deleteTrip, tripPeriod, tripStatus, tripTitle } from '../../lib/trips';
 import { formatAmount, formatDate } from '../../lib/format';
 import { categoryColors, colors } from '../../lib/theme';
 import { StatusPill } from '../../components/ui';
 
 const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
-  pranzo: 'restaurant-outline', cena: 'wine-outline', trasporto: 'train-outline',
-  hotel: 'bed-outline', altro: 'receipt-outline',
+  colazione: 'cafe-outline', pranzo: 'restaurant-outline', cena: 'wine-outline', treno_aereo: 'train-outline',
+  taxi: 'car-outline', mezzi: 'bus-outline', parcheggio: 'location-outline', auto: 'speedometer-outline',
+  trasporto: 'train-outline', hotel: 'bed-outline', altro: 'receipt-outline',
 };
 
 export default function TripScreen() {
@@ -45,9 +47,12 @@ export default function TripScreen() {
     Alert.alert('Elimina', `Eliminare la spesa di ${formatAmount(Number(expense.amount))}?`, [
       { text: 'Annulla', style: 'cancel' },
       { text: 'Elimina', style: 'destructive', onPress: async () => {
+          const { data: extra } = await supabase
+            .from('expense_attachments').select('path').eq('expense_id', expense.id);
+          const paths = pathsOf({ ...expense, expense_attachments: extra });
           const { error } = await supabase.from('expenses').delete().eq('id', expense.id);
           if (error) Alert.alert('Errore', 'Spesa non eliminata. Riprova.');
-          else if (expense.receipt_path) await supabase.storage.from('receipts').remove([expense.receipt_path]);
+          else if (paths.length) await supabase.storage.from('receipts').remove(paths);
           load();
       } },
     ]);
@@ -84,10 +89,10 @@ export default function TripScreen() {
 
   const sent    = trip.status === 'closed';
   const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
-  const byCategory = CATEGORIES
+  const byCategory = [...CATEGORIES, 'trasporto' as const]
     .map(cat => ({ cat, total: expenses.filter(e => e.category === cat).reduce((s, e) => s + Number(e.amount), 0) }))
     .filter(c => c.total > 0);
-  const missing = sent ? [] : expenses.filter(e => !e.receipt_path);
+  const missing = sent ? [] : expenses.filter(e => !e.receipt_path && e.category !== 'auto');
   const edit    = (e: Expense) => router.push({ pathname: '/expense/edit', params: { expenseId: e.id } });
 
   const header = (
@@ -97,6 +102,7 @@ export default function TripScreen() {
           <Text style={styles.total}>{formatAmount(total)}</Text>
           <StatusPill status={tripStatus(trip)} />
         </View>
+        {trip.files_removed_at && <Text style={styles.period}>Allegati rimossi dopo 6 mesi dall’invio.</Text>}
         <View style={styles.summaryRow}>
           <Text style={styles.period}>{tripPeriod(trip)}</Text>
           {!sent && (
@@ -114,7 +120,7 @@ export default function TripScreen() {
               {byCategory.map(c => (
                 <View key={c.cat} style={styles.legendItem}>
                   <View style={[styles.dot, { backgroundColor: categoryColors[c.cat] }]} />
-                  <Text style={styles.legendText}>{c.cat} {formatAmount(c.total)}</Text>
+                  <Text style={styles.legendText}>{CATEGORY_LABEL[c.cat]} {formatAmount(c.total)}</Text>
                 </View>
               ))}
             </View>
@@ -158,11 +164,11 @@ export default function TripScreen() {
               <Ionicons name={CATEGORY_ICON[item.category] ?? 'receipt-outline'} size={20} color={colors.primary} />
             </View>
             <View style={styles.body}>
-              <Text style={styles.category}>{item.category}</Text>
+              <Text style={styles.category}>{CATEGORY_LABEL[item.category]}</Text>
               <Text style={styles.detail} numberOfLines={1}>
                 {formatDate(item.date)}{item.notes ? ` · ${item.notes}` : ''}
               </Text>
-              {!sent && !item.receipt_path && <Text style={styles.noFile}>manca l’allegato</Text>}
+              {!sent && !item.receipt_path && item.category !== 'auto' && <Text style={styles.noFile}>manca l’allegato</Text>}
             </View>
             <Text style={styles.amount}>{formatAmount(Number(item.amount))}</Text>
           </TouchableOpacity>
@@ -216,7 +222,7 @@ const styles = StyleSheet.create({
   legend:      { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem:  { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot:         { width: 10, height: 10, borderRadius: 3 },
-  legendText:  { fontSize: 13, color: colors.ink, textTransform: 'capitalize' },
+  legendText:  { fontSize: 13, color: colors.ink },
   warning:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 12,
                  minHeight: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.warnBg },
   warningText: { color: colors.warnInk, fontWeight: '700' },
@@ -224,7 +230,7 @@ const styles = StyleSheet.create({
                  marginHorizontal: 16, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
   icon:        { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   body:        { flex: 1 },
-  category:    { fontSize: 15, fontWeight: '700', color: colors.ink, textTransform: 'capitalize' },
+  category:    { fontSize: 15, fontWeight: '700', color: colors.ink },
   detail:      { fontSize: 12, color: colors.muted },
   noFile:      { fontSize: 12, color: '#8A4B00', fontWeight: '700' },
   amount:      { fontSize: 16, fontWeight: '800', color: colors.ink },

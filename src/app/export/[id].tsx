@@ -34,7 +34,7 @@ export default function SendReportScreen() {
   useFocusEffect(useCallback(() => {
     Promise.all([
       supabase.from('trips').select('*').eq('id', id).single(),
-      supabase.from('expenses').select('*').eq('trip_id', id),
+      supabase.from('expenses').select('*, expense_attachments(path)').eq('trip_id', id),
       getUser(),
       AsyncStorage.getItem(RECIPIENT_KEY),
     ]).then(([t, e, u, recipient]) => {
@@ -107,7 +107,7 @@ export default function SendReportScreen() {
   if (!trip || !user) return <ActivityIndicator style={styles.center} size="large" color="#0F5C63" />;
 
   const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
-  const missing = expenses.filter(e => !e.receipt_path).length;
+  const missing = expenses.filter(e => !e.receipt_path && e.category !== 'auto').length;
   const field = (key: 'nome' | 'cognome' | 'azienda', label: string) => (
     <>
       <Text style={styles.label}>{label}</Text>
@@ -123,7 +123,7 @@ export default function SendReportScreen() {
         <Text style={styles.total}>{formatAmount(total)}</Text>
         <Text style={styles.detail}>{expenses.length} {expenses.length === 1 ? 'spesa' : 'spese'}</Text>
         {missing > 0 && (
-          <Text style={styles.warning}>{missing} senza scontrino allegato</Text>
+          <Text style={styles.warning}>{missing} senza prova di pagamento allegata</Text>
         )}
       </View>
 
@@ -138,7 +138,11 @@ export default function SendReportScreen() {
         autoCapitalize="none"
         placeholder="amministrazione@azienda.it"
       />
-      <Text style={styles.hint}>Alla mail vengono allegati il file Excel e gli scontrini.</Text>
+      <Text style={styles.hint}>
+        Alla mail vengono allegati il file Excel e gli scontrini. L’app li cancella 6 mesi dopo l’invio:
+        conserva la mail.
+      </Text>
+      {trip.files_removed_at && <Text style={styles.warning}>Gli allegati di questa trasferta sono già stati rimossi.</Text>}
 
       <TouchableOpacity style={styles.sendBtn} onPress={send} disabled={sending || expenses.length === 0}>
         {sending

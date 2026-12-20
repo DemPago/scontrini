@@ -30,7 +30,7 @@ serve(async (req) => {
       body: JSON.stringify({
         contents: [{ parts: [
           { inline_data: { mime_type: mimeType ?? 'image/jpeg', data: base64 } },
-          { text: 'Analizza questo scontrino. Rispondi SOLO con JSON: {"importo":"numero es 12.50","data":"YYYY-MM-DD o null","categoria":"pranzo|cena|trasporto|hotel|altro","note":"descrizione generica del tipo di spesa es Pranzo, Cena, Biglietto treno, Taxi, Pernottamento, o null"}. Nessun testo aggiuntivo.' },
+          { text: 'Analizza questo scontrino. Rispondi SOLO con JSON: {"importo":"numero es 12.50","data":"YYYY-MM-DD o null","categoria":"colazione|pranzo|cena|treno_aereo|taxi|mezzi|parcheggio|hotel|altro","note":"descrizione generica del tipo di spesa es Pranzo, Cena, Biglietto treno, Taxi, Pernottamento, o null"}. Nessun testo aggiuntivo.' },
         ]}],
         generationConfig: { temperature: 0.1 },
       }),

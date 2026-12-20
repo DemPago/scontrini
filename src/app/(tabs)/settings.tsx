@@ -2,11 +2,12 @@ import React, { useCallback, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Image } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { getUser, UserProfile } from '../../lib/user';
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const [user, setUser]       = useState<UserProfile | null>(null);
   const [nome, setNome]       = useState('');
   const [cognome, setCognome] = useState('');
@@ -133,6 +134,13 @@ const meta = authUser?.user_metadata ?? {};
             </TouchableOpacity>
           </View>
         )}
+      </View>
+
+      <View style={styles.section}>
+        <TouchableOpacity style={styles.logoutBtn} onPress={() => router.push('/limits')}>
+          <Ionicons name="speedometer-outline" size={20} color="#0F5C63" />
+          <Text style={[styles.logoutText, { color: '#0F5C63' }]}>Massimali e auto</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.section}>

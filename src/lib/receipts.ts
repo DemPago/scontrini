@@ -1,6 +1,10 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './supabase';
 
+/** Tutti i file di una spesa: il primo più quelli aggiuntivi. */
+export const pathsOf = (e: { receipt_path: string | null; expense_attachments?: { path: string }[] | null }) =>
+  [e.receipt_path, ...(e.expense_attachments ?? []).map(a => a.path)].filter(Boolean) as string[];
+
 export interface Attachment {
   uri: string;
   name: string;
@@ -17,7 +21,7 @@ const imageType = (name: string) => {
 
 export async function uploadReceipt(userId: string, tripId: string, file: Attachment): Promise<string> {
   const ext  = extensionOf(file.name) || 'jpg';
-  const path = `${userId}/${tripId}/${Date.now()}.${ext}`;
+  const path = `${userId}/${tripId}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
   const blob = await (await fetch(file.uri)).blob();
   const type = isImage(file.name) ? imageType(file.name) : blob.type || `application/${ext}`;
   const { error } = await supabase.storage.from('receipts').upload(path, blob, { contentType: type });

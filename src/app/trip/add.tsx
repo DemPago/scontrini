@@ -19,6 +19,8 @@ export default function TripFormScreen() {
   const [end, setEnd]             = useState(() => toISODate(new Date()));
   const [picking, setPicking]     = useState<'start' | 'end' | null>(null);
   const [eventName, setEventName] = useState('');
+  const [manager, setManager]     = useState('');
+  const [origin, setOrigin]       = useState('');
   const [busy, setBusy]           = useState(!!id);
 
   useEffect(() => {
@@ -32,6 +34,8 @@ export default function TripFormScreen() {
       }
       setLocation(data.location);
       setEventName(data.event_name ?? '');
+      setManager(data.manager ?? '');
+      setOrigin(data.origin ?? '');
       // Le trasferte più vecchie hanno solo mese e anno.
       const fallback = `${data.year}-${String(data.month).padStart(2, '0')}-01`;
       setStart(data.start_date ?? fallback);
@@ -57,7 +61,10 @@ export default function TripFormScreen() {
     const month = Number(start.slice(5, 7));
     const event_name = eventName.trim() || null;
     const name  = tripLabel({ location: location.trim(), year, month, event_name });
-    const values = { name, location: location.trim(), year, month, event_name, start_date: start, end_date: end };
+    const values = {
+      name, location: location.trim(), year, month, event_name, start_date: start, end_date: end,
+      manager: manager.trim() || null, origin: origin.trim() || null,
+    };
 
     let error: unknown;
     if (id) {
@@ -107,6 +114,12 @@ export default function TripFormScreen() {
 
         <Text style={styles.label}>Nome evento (facoltativo)</Text>
         <TextInput style={styles.input} value={eventName} onChangeText={setEventName} placeholder="Es: conferenza annuale" />
+
+        <Text style={styles.label}>Partenza da (facoltativo)</Text>
+        <TextInput style={styles.input} value={origin} onChangeText={setOrigin} placeholder="Es: Roma" />
+
+        <Text style={styles.label}>Responsabile (facoltativo)</Text>
+        <TextInput style={styles.input} value={manager} onChangeText={setManager} placeholder="Nome e cognome" />
       </ScrollView>
 
       <TouchableOpacity style={styles.btn} onPress={save} disabled={busy}>
