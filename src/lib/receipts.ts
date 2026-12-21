@@ -14,10 +14,15 @@ export const extensionOf = (name: string) => name.split('?')[0].split('.').pop()
 
 export const isImage = (name: string) => ['jpg', 'jpeg', 'png', 'webp', 'heic'].includes(extensionOf(name));
 
+/** La lettura automatica funziona su foto e PDF. */
+export const canAnalyze = (name: string) => isImage(name) || extensionOf(name) === 'pdf';
+
 const imageType = (name: string) => {
   const ext = extensionOf(name) || 'jpg';
   return `image/${ext === 'jpg' ? 'jpeg' : ext}`;
 };
+
+const mimeType = (name: string) => (extensionOf(name) === 'pdf' ? 'application/pdf' : imageType(name));
 
 export async function uploadReceipt(userId: string, tripId: string, file: Attachment): Promise<string> {
   const ext  = extensionOf(file.name) || 'jpg';
@@ -44,7 +49,7 @@ export async function downloadReceipt(path: string, localPath: string): Promise<
 export async function analyzeReceipt(uri: string) {
   const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
   const { data, error } = await supabase.functions.invoke('analyze-receipt', {
-    body: { base64, mimeType: imageType(uri) },
+    body: { base64, mimeType: mimeType(uri) },
   });
   if (error) {
     throw new Error(error.context?.status === 429

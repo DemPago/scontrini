@@ -3,16 +3,15 @@ import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image } f
 import { Text, TextInput } from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase, Category, CATEGORIES, CATEGORY_LABEL, Trip } from '../lib/supabase';
 import { getSettings, limitFor, Settings } from '../lib/settings';
 import { colors } from '../lib/theme';
 import { getUser } from '../lib/user';
-import { Attachment, analyzeReceipt, isImage, pathsOf, signedReceiptUrl, uploadReceipt } from '../lib/receipts';
+import { Attachment, analyzeReceipt, canAnalyze, isImage, pathsOf, signedReceiptUrl, uploadReceipt } from '../lib/receipts';
+import { PickMode, pickAttachment } from '../lib/capture';
 import { formatAmount, formatDate, fromISODate, parseAmount, toISODate } from '../lib/format';
-import { tripTitle } from '../lib/trips';
+import { tripPeriod, tripTitle } from '../lib/trips';
 import { KeyboardScreen } from './KeyboardScreen';
 
 /** Un allegato già salvato (path) oppure appena scelto. */
@@ -41,7 +40,10 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
 
   const [loading, setLoading]   = useState(!!expenseId);
   const [trips, setTrips]       = useState<Trip[]>([]);
-  const [tripId, setTripId]     = useState(initialTripId);
+  const [tripsLoaded, setTripsLoaded] = useState(false);
+  const [tripTouched, setTripTouched] = useState(false);
+  const [receiptDate, setReceiptDate] = useState(() => toISODate(new Date()));
+  const [pickedTripId, setTripId] = useState(initialTripId);
   const [date, setDate]         = useState(() => toISODate(new Date()));
   const [amount, setAmount]     = useState('');
   const [category, setCategory] = useState<Category>('altro');
@@ -56,6 +58,11 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
   const [saving, setSaving]           = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const analyzedUri = useRef<string | null>(null);
+
+  // Con più trasferte aperte si propone quella che comprende la data, altrimenti la più recente.
+  const byDate = trips.find(t => t.start_date && t.end_date && receiptDate >= t.start_date && receiptDate <= t.end_date);
+  const suggestedId = (byDate ?? trips[0])?.id;
+  const tripId = !expenseId && !initialTripId && !tripTouched ? suggestedId : pickedTripId;
   const hasItems = useRef(!!expenseId);
 
   // La lettura automatica riempie i campi appena si sceglie una foto.
@@ -65,7 +72,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
     setItems(current => [...current, file]);
     if (!isFirst) return;
     analyzedUri.current = file.uri;
-    if (!isImage(file.name)) return;
+    if (!canAnalyze(file.name)) return;
     setAnalyzing(true);
     try {
       const found = await analyzeReceipt(file.uri);
@@ -73,7 +80,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
       const value = parseAmount(String(found.importo ?? ''));
       // Non si sovrascrive quello che l'utente ha già scritto.
       if (!isNaN(value)) setAmount(current => current || value.toFixed(2));
-      if (found.data && /^\d{4}-\d{2}-\d{2}$/.test(found.data)) setDate(found.data);
+      if (found.data && /^\d{4}-\d{2}-\d{2}$/.test(found.data)) { setDate(found.data); setReceiptDate(found.data); }
       const note = found.note ?? found.nota;
       if (note && note !== 'null') setNotes(current => current || note);
       if ((CATEGORIES as readonly string[]).includes(found.categoria ?? '')) setCategory(found.categoria as Category);
@@ -130,28 +137,13 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
     supabase.from('trips').select('*').eq('status', 'open').order('created_at', { ascending: false })
       .then(({ data }) => {
         setTrips(data ?? []);
-        setTripId(current => current ?? data?.[0]?.id);
+        setTripsLoaded(true);
       });
   }, [expenseId, initialTripId]));
 
-  const pickImage = async (useCamera: boolean) => {
-    const perm = useCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { Alert.alert('Permesso negato', 'Abilita il permesso nelle impostazioni del telefono.'); return; }
-    const options: ImagePicker.ImagePickerOptions = { quality: 0.7, mediaTypes: ['images'] };
-    const result = useCamera
-      ? await ImagePicker.launchCameraAsync(options)
-      : await ImagePicker.launchImageLibraryAsync(options);
-    if (!result.canceled) {
-      const uri = result.assets[0].uri;
-      attach({ uri, name: uri.split('/').pop() ?? 'scontrino.jpg' });
-    }
-  };
-
-  const pickDocument = async () => {
-    const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true });
-    if (!result.canceled) attach({ uri: result.assets[0].uri, name: result.assets[0].name });
+  const add = async (mode: PickMode) => {
+    const uri = await pickAttachment(mode);
+    if (uri) attach({ uri, name: uri.split('/').pop() ?? 'scontrino.jpg' });
   };
 
   const removeItem = (index: number) => {
@@ -253,9 +245,9 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
         ))}
       </View>
       <View style={styles.photoButtons}>
-        <PhotoButton icon="camera-outline" label="Fotocamera" onPress={() => pickImage(true)} />
-        <PhotoButton icon="image-outline" label="Galleria" onPress={() => pickImage(false)} />
-        <PhotoButton icon="attach-outline" label="PDF o file" onPress={pickDocument} />
+        <PhotoButton icon="camera-outline" label="Fotocamera" onPress={() => add('camera')} />
+        <PhotoButton icon="image-outline" label="Galleria" onPress={() => add('gallery')} />
+        <PhotoButton icon="attach-outline" label="PDF o file" onPress={() => add('file')} />
       </View>
 
       {analyzing && (
@@ -265,20 +257,59 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
         </View>
       )}
 
+      {!expenseId && initialTripId && trip && (
+        <>
+          <Text style={styles.label}>Trasferta</Text>
+          <View style={[styles.tripCard, styles.tripCardOn]}>
+            <Ionicons name="location-outline" size={22} color={colors.primary} />
+            <View style={styles.tripBody}>
+              <Text style={styles.tripName}>{tripTitle(trip)}</Text>
+              <Text style={styles.tripPeriod}>{tripPeriod(trip)} · la spesa va qui</Text>
+            </View>
+          </View>
+        </>
+      )}
+
       {!expenseId && !initialTripId && (
         <>
           <Text style={styles.label}>Trasferta</Text>
-          <View style={styles.chips}>
-            {trips.map(t => (
-              <TouchableOpacity key={t.id} style={[styles.chip, tripId === t.id && styles.chipActive]} onPress={() => setTripId(t.id)}>
-                <Text style={[styles.chipText, tripId === t.id && styles.chipTextActive]}>{tripTitle(t)}</Text>
+          {tripsLoaded && trips.length === 0 && (
+            <View style={styles.noTrip}>
+              <Text style={styles.noTripText}>Non hai trasferte in corso: la spesa va collegata a una trasferta.</Text>
+              <TouchableOpacity style={styles.noTripBtn} onPress={() => router.push('/trip/add')}>
+                <Text style={styles.saveText}>Crea trasferta</Text>
               </TouchableOpacity>
-            ))}
-            <TouchableOpacity style={styles.chip} onPress={() => { setTripId(undefined); router.push('/trip/add'); }}>
-              <Text style={styles.chipText}>+ Nuova</Text>
+            </View>
+          )}
+          {trips.map(t => {
+            const on = tripId === t.id;
+            return (
+              <TouchableOpacity
+                key={t.id} style={[styles.tripCard, on && styles.tripCardOn]}
+                accessibilityRole="radio" accessibilityState={{ selected: on }}
+                onPress={() => { setTripTouched(true); setTripId(t.id); }}
+              >
+                <View style={[styles.radio, on && styles.radioOn]}>{on && <View style={styles.radioDot} />}</View>
+                <View style={styles.tripBody}>
+                  <Text style={styles.tripName}>{tripTitle(t)}</Text>
+                  <Text style={styles.tripPeriod}>{tripPeriod(t)}</Text>
+                  {on && trips.length > 1 && byDate?.id === t.id && !tripTouched && (
+                    <Text style={styles.tripHint}>Consigliata: la data coincide</Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+          {trips.length > 0 && (
+            <TouchableOpacity style={styles.newTrip} onPress={() => { setTripTouched(false); setTripId(undefined); router.push('/trip/add'); }}>
+              <Text style={styles.newTripText}>+ Nuova trasferta</Text>
             </TouchableOpacity>
-          </View>
+          )}
         </>
+      )}
+
+      {trip?.start_date && trip.end_date && (date < trip.start_date || date > trip.end_date) && (
+        <Text style={styles.warning}>La data è fuori dal periodo della trasferta ({tripPeriod(trip)}).</Text>
       )}
 
       {isCar ? (
@@ -356,6 +387,22 @@ const styles = StyleSheet.create({
                      minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   photoBtnText:    { color: '#fff', fontWeight: '700', fontSize: 13 },
   removeText:      { color: '#B3261E', textAlign: 'center', fontSize: 14, paddingVertical: 4 },
+  tripCard:        { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 16,
+                     borderWidth: 2, borderColor: 'transparent', padding: 12, minHeight: 56, marginBottom: 8 },
+  tripCardOn:      { borderColor: colors.primary },
+  radio:           { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.muted,
+                     alignItems: 'center', justifyContent: 'center' },
+  radioOn:         { borderColor: colors.primary },
+  radioDot:        { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  tripBody:        { flex: 1 },
+  tripName:        { fontSize: 16, fontWeight: '800', color: colors.ink },
+  tripPeriod:      { fontSize: 13, color: colors.muted, fontWeight: '600' },
+  tripHint:        { fontSize: 12, color: colors.primary, fontWeight: '700', marginTop: 2 },
+  newTrip:         { minHeight: 48, justifyContent: 'center' },
+  newTripText:     { color: colors.primary, fontSize: 15, fontWeight: '800' },
+  noTrip:          { backgroundColor: '#FCEBC4', borderRadius: 14, padding: 14, gap: 10 },
+  noTripText:      { color: '#5E3900', fontSize: 15 },
+  noTripBtn:       { backgroundColor: '#0F5C63', borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   hint:            { color: '#526368', marginTop: 6 },
   warning:         { backgroundColor: '#FCEBC4', color: '#5E3900', borderRadius: 12, padding: 12, marginTop: 8,
                      fontWeight: '700', overflow: 'hidden' },

@@ -47,7 +47,7 @@ export default function SendReportScreen() {
       setTrip(t.data);
       setExpenses(e.data);
       setUser(u);
-      setAskProfile(!u.nome || !u.cognome || !u.azienda);
+      setAskProfile(!u.nome || !u.cognome);
       if (recipient) setToEmail(recipient);
     });
   }, [id]));
@@ -64,8 +64,8 @@ export default function SendReportScreen() {
     const profile = {
       ...user, nome: user.nome.trim(), cognome: user.cognome.trim(), azienda: user.azienda.trim(),
     };
-    if (!profile.nome || !profile.cognome || !profile.azienda) {
-      Alert.alert('Dati mancanti', 'Nome, cognome e azienda servono per la nota spese.');
+    if (!profile.nome || !profile.cognome) {
+      Alert.alert('Dati mancanti', 'Nome e cognome servono per la nota spese.');
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(toEmail.trim())) {
@@ -110,7 +110,7 @@ export default function SendReportScreen() {
 
   const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
   const missing = expenses.filter(e => !e.receipt_path && e.category !== 'auto').length;
-  const field = (key: 'nome' | 'cognome' | 'azienda', label: string) => (
+  const field = (key: 'nome' | 'cognome', label: string) => (
     <>
       <Text style={styles.label}>{label}</Text>
       <TextInput style={styles.input} value={user[key]} onChangeText={v => setUser({ ...user, [key]: v })} />
@@ -129,7 +129,7 @@ export default function SendReportScreen() {
         )}
       </View>
 
-      {askProfile && <>{field('nome', 'Nome')}{field('cognome', 'Cognome')}{field('azienda', 'Azienda')}</>}
+      {askProfile && <>{field('nome', 'Nome')}{field('cognome', 'Cognome')}</>}
 
       <Text style={styles.label}>Destinatario</Text>
       <TextInput

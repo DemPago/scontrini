@@ -3,12 +3,13 @@ import { View, FlatList, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
 import { Text } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase, Expense, Trip, CATEGORIES, CATEGORY_LABEL } from '../../lib/supabase';
-import { pathsOf } from '../../lib/receipts';
 import { deleteTrip, tripPeriod, tripStatus, tripTitle } from '../../lib/trips';
 import { formatAmount, formatDate } from '../../lib/format';
 import { categoryColors, colors } from '../../lib/theme';
 import { StatusPill } from '../../components/ui';
+import { AddSheet } from '../../components/AddSheet';
 
 const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
   colazione: 'cafe-outline', pranzo: 'restaurant-outline', cena: 'wine-outline', treno_aereo: 'train-outline',
@@ -20,6 +21,8 @@ export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router     = useRouter();
   const navigation = useNavigation();
+  const insets     = useSafeAreaInsets();
+  const [adding, setAdding] = useState(false);
 
   const [trip, setTrip]         = useState<Trip | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -42,21 +45,6 @@ export default function TripScreen() {
   }, [id, navigation]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
-
-  const deleteExpense = (expense: Expense) => {
-    Alert.alert('Elimina', `Eliminare la spesa di ${formatAmount(Number(expense.amount))}?`, [
-      { text: 'Annulla', style: 'cancel' },
-      { text: 'Elimina', style: 'destructive', onPress: async () => {
-          const { data: extra } = await supabase
-            .from('expense_attachments').select('path').eq('expense_id', expense.id);
-          const paths = pathsOf({ ...expense, expense_attachments: extra });
-          const { error } = await supabase.from('expenses').delete().eq('id', expense.id);
-          if (error) Alert.alert('Errore', 'Spesa non eliminata. Riprova.');
-          else if (paths.length) await supabase.storage.from('receipts').remove(paths);
-          load();
-      } },
-    ]);
-  };
 
   const reopenTrip = () => {
     Alert.alert('Riapri trasferta', 'Serve solo per correggere un errore: poi andrà inviata di nuovo.', [
@@ -145,7 +133,7 @@ export default function TripScreen() {
         keyExtractor={e => e.id}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.primary} />}
         ListHeaderComponent={header}
-        ListEmptyComponent={<Text style={styles.empty}>Nessuna spesa ancora.{'\n'}Premi + per aggiungerne una.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>Nessuna spesa ancora.{'\n'}Aggiungi la prima con il pulsante qui sotto.</Text>}
         ListFooterComponent={
           <TouchableOpacity style={styles.footer} onPress={confirmDeleteTrip}>
             <Text style={styles.danger}>Elimina trasferta</Text>
@@ -158,7 +146,6 @@ export default function TripScreen() {
               if (sent) { Alert.alert('Trasferta inviata', 'Per correggere una spesa riapri la trasferta.'); return; }
               edit(item);
             }}
-            onLongPress={() => !sent && deleteExpense(item)}
           >
             <View style={styles.icon}>
               <Ionicons name={CATEGORY_ICON[item.category] ?? 'receipt-outline'} size={20} color={colors.primary} />
@@ -175,7 +162,7 @@ export default function TripScreen() {
         )}
       />
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, { paddingBottom: 16 + insets.bottom }]}>
         {sent ? (
           <>
             <TouchableOpacity style={styles.secondary} onPress={reopenTrip}>
@@ -188,13 +175,9 @@ export default function TripScreen() {
           </>
         ) : (
           <>
-            <TouchableOpacity
-              style={expenses.length ? styles.add : styles.primary}
-              accessibilityLabel="Aggiungi spesa"
-              onPress={() => router.push({ pathname: '/expense/add', params: { tripId: id } })}
-            >
-              <Ionicons name="add" size={26} color={expenses.length ? colors.primary : '#fff'} />
-              {!expenses.length && <Text style={styles.primaryText}>Aggiungi spesa</Text>}
+            <TouchableOpacity style={expenses.length ? styles.add : styles.primary} onPress={() => setAdding(true)}>
+              <Ionicons name="add" size={24} color={expenses.length ? colors.primary : '#fff'} />
+              <Text style={expenses.length ? styles.addText : styles.primaryText}>Aggiungi spesa</Text>
             </TouchableOpacity>
             {expenses.length > 0 && (
               <TouchableOpacity style={styles.primary} onPress={() => router.push({ pathname: '/export/[id]', params: { id } })}>
@@ -205,6 +188,7 @@ export default function TripScreen() {
           </>
         )}
       </View>
+      <AddSheet visible={adding} onClose={() => setAdding(false)} tripId={id} />
     </View>
   );
 }
@@ -237,12 +221,13 @@ const styles = StyleSheet.create({
   empty:       { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 40 },
   footer:      { padding: 20, alignItems: 'center' },
   danger:      { color: colors.danger },
-  actions:     { flexDirection: 'row', gap: 10, padding: 16 },
-  add:         { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.primary,
-                 backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  actions:     { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 16 },
+  add:         { flex: 1, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.primary, flexDirection: 'row',
+                 gap: 6, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  addText:     { color: colors.primary, fontSize: 16, fontWeight: '800' },
   secondary:   { height: 56, paddingHorizontal: 22, borderRadius: 28, borderWidth: 2, borderColor: colors.primary,
                  backgroundColor: colors.card, justifyContent: 'center' },
   primary:     { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.primary, flexDirection: 'row',
                  gap: 10, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  primaryText: { color: '#fff', fontSize: 16, fontWeight: '800' },
 });

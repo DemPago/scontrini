@@ -6,7 +6,8 @@ import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
-import { getUser, UserProfile } from '../../lib/user';
+import { avatarOf, getUser, UserProfile } from '../../lib/user';
+import { refreshAvatar } from '../../lib/useAvatar';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
 
 const SUPPORT_EMAIL = 'demferraro@gmail.com';
@@ -35,17 +36,15 @@ export default function SettingsScreen() {
     }
     const { data: { user: authUser } } = await supabase.auth.getUser();
     setEmail(authUser?.email ?? '');
-const meta = authUser?.user_metadata ?? {};
-    const googleData = authUser?.identities?.find(i => i.provider === 'google')?.identity_data ?? {};
-    setAvatarUrl(meta.avatar_url ?? meta.picture ?? googleData.avatar_url ?? googleData.picture ?? null);
+    setAvatarUrl(avatarOf(authUser));
     setLoading(false);
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const save = async () => {
-    if (!nome.trim() || !cognome.trim() || !azienda.trim()) {
-      Alert.alert('Campi mancanti', 'Compila tutti i campi.');
+    if (!nome.trim() || !cognome.trim()) {
+      Alert.alert('Campi mancanti', 'Nome e cognome sono obbligatori.');
       return;
     }
     setSaving(true);
@@ -60,6 +59,7 @@ const meta = authUser?.user_metadata ?? {};
     setSaving(false);
     if (error) { Alert.alert('Errore', error.message); return; }
     setEditing(false);
+    refreshAvatar();
     load();
   };
 
@@ -130,7 +130,7 @@ const meta = authUser?.user_metadata ?? {};
           <Divider />
           <Row label="Cognome" value={cognome} editing={editing} onChangeText={setCognome} />
           <Divider />
-          <Row label="Azienda" value={azienda} editing={editing} onChangeText={setAzienda} />
+          <Row label="Azienda (facoltativa)" value={azienda} editing={editing} onChangeText={setAzienda} />
         </View>
 
         {editing && (

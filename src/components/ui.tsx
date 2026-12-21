@@ -10,11 +10,11 @@ export function StatusPill({ status }: { status: string }) {
   return <Text style={styles.pill}>{status}</Text>;
 }
 
-export function TripCard({ trip, total, count, onPress, onLongPress }: {
-  trip: Trip; total: number; count: number; onPress: () => void; onLongPress?: () => void;
+export function TripCard({ trip, total, count, onPress }: {
+  trip: Trip; total: number; count: number; onPress: () => void;
 }) {
   return (
-    <TouchableOpacity style={styles.card} activeOpacity={0.7} onPress={onPress} onLongPress={onLongPress}>
+    <TouchableOpacity style={styles.card} activeOpacity={0.7} onPress={onPress}>
       <View style={styles.row}>
         <Text style={styles.name} numberOfLines={2}>{tripTitle(trip)}</Text>
         <Text style={styles.total}>{formatAmount(total)}</Text>

@@ -34,7 +34,6 @@
     "plugins": [
       "expo-mail-composer",
       "expo-router",
-      "expo-camera",
       [
         "expo-image-picker",
         {
