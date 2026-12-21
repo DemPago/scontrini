@@ -24,6 +24,7 @@ export default function SettingsScreen() {
   const [loading, setLoading]   = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [reads, setReads]       = useState<{ used: number; limit: number } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -38,6 +39,15 @@ export default function SettingsScreen() {
     setEmail(authUser?.email ?? '');
     setAvatarUrl(avatarOf(authUser));
     setLoading(false);
+
+    // Letture automatiche del mese: se non si riescono a leggere, la riga non compare.
+    const month = new Date().toISOString().slice(0, 7) + '-01';
+    const [usage, config] = await Promise.all([
+      supabase.from('ai_usage').select('used').eq('month', month).maybeSingle(),
+      supabase.from('app_config').select('value').eq('key', 'ai_monthly_limit').maybeSingle(),
+    ]);
+    const limit = Number(config.data?.value);
+    setReads(!config.error && !usage.error && limit > 0 ? { used: usage.data?.used ?? 0, limit } : null);
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -149,6 +159,14 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.section}>
+        {reads && (
+          <View style={[styles.logoutBtn, { marginBottom: 10 }]}>
+            <Ionicons name="sparkles-outline" size={20} color="#0F5C63" />
+            <Text style={[styles.logoutText, { color: '#14262A' }]}>
+              Letture automatiche: {reads.used} di {reads.limit} questo mese
+            </Text>
+          </View>
+        )}
         <TouchableOpacity style={styles.logoutBtn} onPress={() => router.push('/limits')}>
           <Ionicons name="speedometer-outline" size={20} color="#0F5C63" />
           <Text style={[styles.logoutText, { color: '#0F5C63' }]}>Massimali e auto</Text>
