@@ -32,8 +32,10 @@ export default function SendReportScreen() {
   const [askProfile, setAskProfile] = useState(false);
   const [toEmail, setToEmail]   = useState('');
   const [sending, setSending]   = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
+    setLoadFailed(false);
     Promise.all([
       supabase.from('trips').select('*').eq('id', id).single(),
       supabase.from('expenses').select('*, expense_attachments(path)').eq('trip_id', id),
@@ -41,7 +43,7 @@ export default function SendReportScreen() {
       AsyncStorage.getItem(RECIPIENT_KEY),
     ]).then(([t, e, u, recipient]) => {
       if (t.error || e.error || !u) {
-        Alert.alert('Errore', 'Non riesco a caricare la trasferta. Controlla la connessione e riprova.');
+        setLoadFailed(true);
         return;
       }
       setTrip(t.data);
@@ -49,8 +51,10 @@ export default function SendReportScreen() {
       setUser(u);
       setAskProfile(!u.nome || !u.cognome);
       if (recipient) setToEmail(recipient);
-    });
-  }, [id]));
+    }).catch(() => setLoadFailed(true));
+  }, [id]);
+
+  useFocusEffect(load);
 
   const markSent = async () => {
     const { error } = await supabase.from('trips')
@@ -95,6 +99,8 @@ export default function SendReportScreen() {
       });
       if (result.status === MailComposer.MailComposerStatus.CANCELLED) return;
       // Android non dice se la mail è partita davvero: lo chiediamo.
+      // Una trasferta già inviata resta com'è: si rimanda solo la mail.
+      if (trip.status === 'closed') return;
       Alert.alert('Hai inviato la mail?', 'Se sì, la trasferta passa in archivio come "Inviata".', [
         { text: 'Non ancora', style: 'cancel' },
         { text: 'Sì, inviata', onPress: markSent },
@@ -106,6 +112,17 @@ export default function SendReportScreen() {
     }
   };
 
+  if (loadFailed) {
+    return (
+      <View style={styles.failed}>
+        <Text style={styles.detail}>Non riesco a caricare la trasferta. Controlla la connessione.</Text>
+        <TouchableOpacity style={styles.sendBtn} onPress={load}>
+          <Ionicons name="refresh-outline" size={20} color="#fff" />
+          <Text style={styles.sendText}>Riprova</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
   if (!trip || !user) return <ActivityIndicator style={styles.center} size="large" color="#0F5C63" />;
 
   const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
@@ -160,6 +177,7 @@ export default function SendReportScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F3F6F5', paddingHorizontal: 16 },
   center:    { flex: 1, justifyContent: 'center' },
+  failed:    { flex: 1, justifyContent: 'center', paddingHorizontal: 24, backgroundColor: '#F3F6F5' },
   summary:   { backgroundColor: '#fff', borderRadius: 14, padding: 20, marginTop: 16, alignItems: 'center' },
   name:      { fontSize: 18, fontWeight: '700', color: '#14262A' },
   detail:    { fontSize: 14, color: '#526368', marginTop: 2 },
