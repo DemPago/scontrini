@@ -169,9 +169,11 @@ export default function TripFormScreen() {
         <TextInput style={styles.input} value={manager} onChangeText={setManager} placeholder="Nome e cognome" />
       </ScrollView>
 
-      <TouchableOpacity style={[styles.btn, { marginBottom: 16 + insets.bottom }]} onPress={save} disabled={busy}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{id ? 'Salva' : then === 'camera' ? 'Continua e scatta' : then ? 'Continua' : 'Crea trasferta'}</Text>}
-      </TouchableOpacity>
+      <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+        <TouchableOpacity style={styles.btn} onPress={save} disabled={busy}>
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{id ? 'Salva' : then === 'camera' ? 'Continua e scatta' : then ? 'Continua' : 'Crea trasferta'}</Text>}
+        </TouchableOpacity>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -180,8 +182,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content:   { padding: 16 },
   intro:     { fontSize: 15, lineHeight: 21, color: colors.muted, fontWeight: '600' },
-  label:     { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 14, marginBottom: 6 },
-  input:     { backgroundColor: colors.card, borderRadius: 12, padding: 14, fontSize: 16, color: colors.ink },
+  label:     { fontSize: 11, fontWeight: '800', color: colors.muted, marginTop: 14, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.4 },
+  input:     { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.cardBorder, padding: 14, fontSize: 16, color: colors.ink },
   value:     { fontSize: 16, color: colors.ink },
   places:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   place:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14,
@@ -190,7 +192,8 @@ const styles = StyleSheet.create({
   placeCountry: { fontSize: 11, color: colors.muted },
   dates:     { flexDirection: 'row', gap: 10 },
   date:      { flex: 1 },
-  btn:       { margin: 16, height: 56, borderRadius: 28, backgroundColor: colors.primary,
-               alignItems: 'center', justifyContent: 'center' },
+  footer:    { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.headerLine, paddingHorizontal: 16, paddingTop: 10,
+               elevation: 8, shadowColor: '#14262A', shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.12, shadowRadius: 4 },
+  btn:       { height: 52, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   btnText:   { color: '#fff', fontSize: 17, fontWeight: '800' },
 });

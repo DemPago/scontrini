@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTrips, TripWithTotals } from '../../lib/useTrips';
 import { formatAmount } from '../../lib/format';
 import { colors } from '../../lib/theme';
-import { TripCard } from '../../components/ui';
+import { Block, EmptyCard, Separator, TripCard } from '../../components/ui';
 
 const sum = (trips: TripWithTotals[]) => trips.reduce((s, t) => s + t.total, 0);
 
@@ -23,31 +23,35 @@ export default function TripsScreen() {
     <View style={styles.container}>
       <FlatList
         data={open}
+        contentContainerStyle={{ paddingBottom: 56 }}
         keyExtractor={t => t.id}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.primary} />}
         ListHeaderComponent={
           <>
-            <View style={styles.hero}>
-              <Text style={styles.heroLabel}>Da inviare</Text>
-              <Text style={styles.heroAmount}>{formatAmount(sum(open))}</Text>
-              <Text style={styles.heroLabel}>{open.length} {open.length === 1 ? 'trasferta in corso' : 'trasferte in corso'}</Text>
-              <View style={styles.heroRow}>
-                <Text style={styles.heroLabel}>Inviato nel {year}</Text>
-                <Text style={styles.heroSent}>{formatAmount(sum(sentThisYear))}</Text>
+            <Block>
+              <Text style={styles.label}>Da inviare</Text>
+              <Text style={styles.amount}>{formatAmount(sum(open))}</Text>
+              <View style={styles.two}>
+                <View>
+                  <Text style={styles.label}>{open.length === 1 ? 'Trasferta in corso' : 'Trasferte in corso'}</Text>
+                  <Text style={styles.sub}>{open.length}</Text>
+                </View>
+                <View>
+                  <Text style={styles.label}>Inviato nel {year}</Text>
+                  <Text style={styles.sub}>{formatAmount(sum(sentThisYear))}</Text>
+                </View>
               </View>
-            </View>
-            <View style={styles.sectionRow}>
-              <Text style={styles.section}>In corso</Text>
-            </View>
+            </Block>
+            {open.length > 0 && <Separator label="In corso" />}
           </>
         }
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Text style={styles.empty}>Nessuna trasferta in corso.{'\n'}Ogni spesa sta in una trasferta: creane una per iniziare.</Text>
+          <EmptyCard icon="location-outline" title="Nessuna trasferta in corso"
+            text="Crea la prima trasferta, poi aggiungi le spese fotografando gli scontrini.">
             <TouchableOpacity style={styles.createBtn} onPress={() => router.push('/trip/add')}>
               <Text style={styles.createText}>Crea trasferta</Text>
             </TouchableOpacity>
-          </View>
+          </EmptyCard>
         }
         renderItem={({ item }) => (
           <TripCard
@@ -63,16 +67,10 @@ export default function TripsScreen() {
 const styles = StyleSheet.create({
   container:  { flex: 1, backgroundColor: colors.bg },
   center:     { flex: 1, justifyContent: 'center' },
-  hero:       { margin: 16, marginBottom: 4, backgroundColor: colors.primary, borderRadius: 24, padding: 20, gap: 2 },
-  heroLabel:  { color: colors.primaryMuted, fontSize: 14, fontWeight: '600' },
-  heroAmount: { color: '#fff', fontSize: 44, fontWeight: '800' },
-  heroRow:    { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingTop: 12,
-                borderTopWidth: 1, borderTopColor: '#3F7F84' },
-  heroSent:   { color: '#fff', fontSize: 16, fontWeight: '800' },
-  sectionRow: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
-  section:    { fontSize: 15, fontWeight: '800', color: colors.ink },
-  emptyBox:   { alignItems: 'center', marginTop: 24, paddingHorizontal: 32, gap: 20 },
-  empty:      { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22 },
-  createBtn:  { minHeight: 52, minWidth: 220, borderRadius: 26, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  createText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  label:      { fontSize: 13, fontWeight: '700', color: colors.muted },
+  amount:     { fontSize: 36, fontWeight: '800', color: colors.ink },
+  two:        { flexDirection: 'row', gap: 32, marginTop: 8 },
+  sub:        { fontSize: 18, fontWeight: '800', color: colors.ink },
+  createBtn:  { minHeight: 48, minWidth: 200, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  createText: { color: '#fff', fontSize: 15, fontWeight: '800' },
 });

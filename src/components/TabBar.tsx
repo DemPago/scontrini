@@ -14,7 +14,7 @@ const TABS: Record<string, { label: string; icon: Icon }> = {
   archive: { label: 'Archivio', icon: 'archive-outline' },
 };
 
-/** Trasferte e Archivio ai lati, il pulsante "Aggiungi" sempre al centro. Il Profilo sta in alto, nella foto. */
+/** Trasferte e Archivio ai lati; il pulsante "Aggiungi" al centro solo in Trasferte. Il Profilo sta in alto, nella foto. */
 export function TabBar({ state, navigateToTab, insets }: TabBarProps) {
   const [adding, setAdding] = useState(false);
   const active = state.routes[state.index]?.name;
@@ -37,12 +37,15 @@ export function TabBar({ state, navigateToTab, insets }: TabBarProps) {
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) + 6 }]}>
       {tab('index')}
-      <View style={styles.tab}>
-        <TouchableOpacity style={styles.plus} accessibilityLabel="Aggiungi" onPress={() => setAdding(true)} activeOpacity={0.85}>
-          <Ionicons name="add" size={32} color="#fff" />
-        </TouchableOpacity>
-        <Text style={[styles.label, styles.labelOn]}>Aggiungi</Text>
-      </View>
+      {/* Il + c'è solo dove si aggiunge qualcosa: nell'Archivio e nel Profilo non serve. */}
+      {active === 'index' && (
+        <View style={styles.tab}>
+          <TouchableOpacity style={styles.plus} accessibilityLabel="Aggiungi" onPress={() => setAdding(true)} activeOpacity={0.85}>
+            <Ionicons name="add" size={32} color="#fff" />
+          </TouchableOpacity>
+          <Text style={[styles.label, styles.labelOn]}>Aggiungi</Text>
+        </View>
+      )}
       {tab('archive')}
       <AddSheet visible={adding} onClose={() => setAdding(false)} />
     </View>

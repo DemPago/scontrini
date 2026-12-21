@@ -9,6 +9,10 @@ import { supabase } from '../../lib/supabase';
 import { avatarOf, getUser, UserProfile } from '../../lib/user';
 import { refreshAvatar } from '../../lib/useAvatar';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
+import { Block } from '../../components/ui';
+import { colors } from '../../lib/theme';
+
+const SITE = 'https://dempago.github.io/scontrini';
 
 const SUPPORT_EMAIL = 'demferraro@gmail.com';
 
@@ -116,6 +120,7 @@ export default function SettingsScreen() {
 
   return (
     <KeyboardScreen style={styles.container} contentContainerStyle={styles.content}>
+      <Block>
       <View style={styles.avatarSection}>
         {avatarUrl
           ? <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
@@ -124,6 +129,7 @@ export default function SettingsScreen() {
         <Text style={styles.fullName}>{user?.nome} {user?.cognome}</Text>
         <Text style={styles.emailText}>{email}</Text>
       </View>
+      </Block>
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
@@ -140,7 +146,7 @@ export default function SettingsScreen() {
           <Divider />
           <Row label="Cognome" value={cognome} editing={editing} onChangeText={setCognome} />
           <Divider />
-          <Row label="Azienda (facoltativa)" value={azienda} editing={editing} onChangeText={setAzienda} />
+          <Row label="Azienda" hint="facoltativa" value={azienda} editing={editing} onChangeText={setAzienda} />
         </View>
 
         {editing && (
@@ -160,11 +166,15 @@ export default function SettingsScreen() {
 
       <View style={styles.section}>
         {reads && (
-          <View style={[styles.logoutBtn, { marginBottom: 10 }]}>
-            <Ionicons name="sparkles-outline" size={20} color="#0F5C63" />
-            <Text style={[styles.logoutText, { color: '#14262A' }]}>
-              Letture automatiche: {reads.used} di {reads.limit} questo mese
-            </Text>
+          <View style={[styles.logoutBtn, { marginBottom: 10, flexDirection: 'column', alignItems: 'stretch', gap: 0 }]}>
+            <View style={styles.readsRow}>
+              <Text style={[styles.logoutText, { color: '#14262A' }]}>Letture automatiche</Text>
+              <Text style={[styles.logoutText, { color: '#526368' }]}>{reads.used} di {reads.limit}</Text>
+            </View>
+            <View style={styles.readsTrack}>
+              <View style={[styles.readsFill, { width: `${Math.max(2, Math.min(100, (reads.used / reads.limit) * 100))}%` }]} />
+            </View>
+            <Text style={{ fontSize: 12, color: '#526368', marginTop: 6 }}>Questo mese. Poi compili a mano.</Text>
           </View>
         )}
         <TouchableOpacity style={styles.logoutBtn} onPress={() => router.push('/limits')}>
@@ -188,18 +198,26 @@ export default function SettingsScreen() {
             : <Text style={styles.deleteText}>Elimina account</Text>
           }
         </TouchableOpacity>
+        <View style={styles.legalRow}>
+          <Text style={styles.legalLink} onPress={() => Linking.openURL(`${SITE}/privacy.html`)}>Informativa privacy</Text>
+          <Text style={styles.legalDot}>·</Text>
+          <Text style={styles.legalLink} onPress={() => Linking.openURL(`${SITE}/termini.html`)}>Termini d’uso</Text>
+        </View>
         <Text style={styles.credits}>Elenco delle città: GeoNames.org, licenza CC BY 4.0</Text>
       </View>
     </KeyboardScreen>
   );
 }
 
-function Row({ label, value, editing, onChangeText }: {
-  label: string; value: string; editing: boolean; onChangeText: (v: string) => void;
+function Row({ label, hint, value, editing, onChangeText }: {
+  label: string; hint?: string; value: string; editing: boolean; onChangeText: (v: string) => void;
 }) {
   return (
     <View style={rowStyles.row}>
-      <Text style={rowStyles.label}>{label}</Text>
+      <View style={rowStyles.labelBox}>
+        <Text style={rowStyles.label}>{label}</Text>
+        {hint && <Text style={rowStyles.hint}>{hint}</Text>}
+      </View>
       {editing
         ? <TextInput style={rowStyles.input} value={value} onChangeText={onChangeText} placeholder={label} />
         : <Text style={rowStyles.value}>{value || '—'}</Text>
@@ -214,7 +232,9 @@ function Divider() {
 
 const rowStyles = StyleSheet.create({
   row:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
-  label: { fontSize: 15, color: '#14262A', width: 80 },
+  labelBox: { width: 96 },
+  label: { fontSize: 15, color: '#14262A' },
+  hint:  { fontSize: 11, color: '#526368' },
   value: { flex: 1, fontSize: 15, color: '#526368', textAlign: 'right' },
   input: { flex: 1, fontSize: 15, color: '#14262A', textAlign: 'right' },
 });
@@ -222,8 +242,8 @@ const rowStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   container:    { flex: 1, backgroundColor: '#F3F6F5' },
   center:       { flex: 1, justifyContent: 'center' },
-  content:      { paddingBottom: 40 },
-  avatarSection:{ alignItems: 'center', paddingTop: 32, paddingBottom: 24 },
+  content:      { paddingBottom: 48 },
+  avatarSection:{ alignItems: 'center', paddingTop: 0, paddingBottom: 0 },
   avatar:       { width: 80, height: 80, borderRadius: 40, backgroundColor: '#0F5C63',
                   alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   avatarImg:    { width: 80, height: 80, borderRadius: 40, marginBottom: 12 },
@@ -232,20 +252,22 @@ const styles = StyleSheet.create({
   emailText:    { fontSize: 14, color: '#526368', marginTop: 4 },
   section:      { marginTop: 24, paddingHorizontal: 16 },
   sectionHeader:{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: '#526368', textTransform: 'uppercase', letterSpacing: 0.5 },
-  editBtn:      { fontSize: 15, color: '#0F5C63', fontWeight: '500' },
-  card:         { backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden',
-                  shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-                  shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
+  sectionTitle: { fontSize: 12, fontWeight: '800', color: '#526368', textTransform: 'uppercase', letterSpacing: 0.5 },
+  editBtn:      { fontSize: 15, color: '#0F5C63', fontWeight: '800' },
+  card:         { backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.cardBorder },
   editActions:  { flexDirection: 'row', gap: 10, marginTop: 12 },
   cancelBtn:    { flex: 1, backgroundColor: '#E6ECEB', borderRadius: 12, padding: 14, alignItems: 'center' },
   cancelBtnText:{ fontSize: 15, fontWeight: '600', color: '#3A3A3C' },
   saveBtn:      { flex: 1, backgroundColor: '#0F5C63', borderRadius: 12, padding: 14, alignItems: 'center' },
   saveBtnText:  { fontSize: 15, fontWeight: '700', color: '#fff' },
-  logoutBtn:    { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12,
-                  padding: 16, gap: 10,
-                  shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-                  shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
+  logoutBtn:    { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16,
+                  padding: 16, gap: 10, borderWidth: 1, borderColor: colors.cardBorder },
+  readsRow:     { flexDirection: 'row', justifyContent: 'space-between' },
+  readsTrack:   { height: 10, borderRadius: 6, borderWidth: 1, borderColor: colors.primary, backgroundColor: '#EAF4F3', overflow: 'hidden', marginTop: 10 },
+  readsFill:    { height: 10, backgroundColor: colors.primary },
+  legalRow:     { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 14 },
+  legalLink:    { fontSize: 12, color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' },
+  legalDot:     { fontSize: 12, color: colors.muted },
   logoutText:   { fontSize: 15, fontWeight: '600', color: '#B3261E' },
   credits:      { textAlign: 'center', fontSize: 11, color: '#526368', marginTop: 16 },
   deleteBtn:    { alignItems: 'center', padding: 16, marginTop: 8 },
