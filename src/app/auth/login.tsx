@@ -140,7 +140,13 @@ export default function LoginScreen() {
                   </>
               }
             </TouchableOpacity>
-            <Text style={styles.legal}>Puoi eliminare il tuo account quando vuoi dal Profilo.</Text>
+            <Text style={styles.legal}>
+              Continuando accetti i{' '}
+              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://dempago.github.io/scontrini/termini.html')}>Termini d’uso</Text>
+              {' '}e l’
+              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://dempago.github.io/scontrini/privacy.html')}>Informativa privacy</Text>.
+              {'\n'}Puoi eliminare il tuo account quando vuoi dal Profilo.
+            </Text>
           </>
         )}
       </View>
@@ -187,6 +193,7 @@ const styles = StyleSheet.create({
   googleBtnDisabled:{ opacity: 0.8 },
   googleLogo:       { width: 22, height: 22 },
   googleText:       { fontSize: 16, fontWeight: '800', color: colors.ink },
+  legalLink:        { color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' },
   legal:            { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 14, lineHeight: 18 },
   successBox:       { alignItems: 'center', paddingVertical: 24, gap: 8 },
   successTitle:     { fontSize: 22, fontWeight: '800', color: colors.ink },

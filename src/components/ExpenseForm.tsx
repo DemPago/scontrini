@@ -237,21 +237,30 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
   if (loading) return <ActivityIndicator style={styles.center} size="large" color="#0F5C63" />;
 
   return (
-    <KeyboardScreen style={styles.container}>
+    <KeyboardScreen
+      style={styles.container}
+      footer={
+        <TouchableOpacity style={[styles.saveBtn, (saving || analyzing) && styles.disabled]} onPress={save} disabled={saving || analyzing}>
+          {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Salva spesa</Text>}
+        </TouchableOpacity>
+      }
+    >
       <Text style={styles.label}>Allegati: scontrino, ricevuta POS, PDF</Text>
       <View style={styles.thumbs}>
         {items.map((item, index) => (
-          <View key={item.path ?? item.uri} style={styles.thumb}>
+          <View key={item.path ?? item.uri} style={styles.thumbRow}>
             {isImage(item.name)
               ? <Image source={{ uri: item.uri }} style={styles.preview} />
               : <View style={styles.file}>
                   <Ionicons name="document-text-outline" size={30} color={colors.muted} />
-                  <Text style={styles.fileName} numberOfLines={2}>{item.name}</Text>
                 </View>
             }
-            <TouchableOpacity style={styles.removeItem} onPress={() => removeItem(index)}>
-              <Text style={styles.removeText}>Togli</Text>
-            </TouchableOpacity>
+            <View style={styles.thumbInfo}>
+              <Text style={styles.fileName} numberOfLines={2}>{item.name}</Text>
+              <TouchableOpacity style={styles.removeItem} onPress={() => removeItem(index)}>
+                <Text style={styles.removeText}>{isImage(item.name) ? 'Rimuovi foto' : 'Rimuovi file'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ))}
       </View>
@@ -370,9 +379,6 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
       <Text style={styles.label}>Note (facoltative)</Text>
       <TextInput style={[styles.input, styles.notes]} value={notes} onChangeText={setNotes} placeholder="Es: cena con cliente" multiline />
 
-      <TouchableOpacity style={[styles.saveBtn, (saving || analyzing) && styles.disabled]} onPress={save} disabled={saving || analyzing}>
-        {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Salva spesa</Text>}
-      </TouchableOpacity>
       {expenseId && (
         <TouchableOpacity style={styles.deleteBtn} onPress={remove}>
           <Text style={styles.removeText}>Elimina spesa</Text>
@@ -386,20 +392,21 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
 const styles = StyleSheet.create({
   container:       { flex: 1, backgroundColor: '#F3F6F5', paddingHorizontal: 16 },
   center:          { flex: 1, justifyContent: 'center' },
-  thumbs:          { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  thumb:           { width: 104 },
-  preview:         { width: 104, height: 130, borderRadius: 14, backgroundColor: '#E6ECEB' },
-  file:            { width: 104, height: 130, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center',
-                     justifyContent: 'center', padding: 6, gap: 6 },
-  fileName:        { fontSize: 11, color: '#526368', textAlign: 'center' },
-  removeItem:      { minHeight: 36, justifyContent: 'center' },
+  thumbs:          { gap: 10 },
+  thumbRow:        { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' },
+  thumbInfo:       { flex: 1, alignItems: 'flex-start', gap: 6 },
+  preview:         { width: 72, height: 92, borderRadius: 12, backgroundColor: '#E6ECEB', borderWidth: 1.5, borderColor: colors.primary },
+  file:            { width: 72, height: 92, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center',
+                     justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primary },
+  fileName:        { fontSize: 13, fontWeight: '700', color: colors.ink },
+  removeItem:      { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: colors.danger, justifyContent: 'center' },
   photoButtons:    { flexDirection: 'row', gap: 8, marginTop: 10 },
   photoBtn:        { flex: 1, flexDirection: 'row', gap: 6, backgroundColor: '#0F5C63', borderRadius: 12,
                      minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   photoBtnText:    { color: '#fff', fontWeight: '700', fontSize: 13 },
-  removeText:      { color: '#B3261E', textAlign: 'center', fontSize: 14, paddingVertical: 4 },
+  removeText:      { color: '#B3261E', textAlign: 'center', fontSize: 13, fontWeight: '800' },
   tripCard:        { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 16,
-                     borderWidth: 2, borderColor: 'transparent', padding: 12, minHeight: 56, marginBottom: 8 },
+                     borderWidth: 1.5, borderColor: colors.cardBorder, padding: 12, minHeight: 56, marginBottom: 8 },
   tripCardOn:      { borderColor: colors.primary },
   radio:           { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.muted,
                      alignItems: 'center', justifyContent: 'center' },
@@ -411,24 +418,24 @@ const styles = StyleSheet.create({
   tripHint:        { fontSize: 12, color: colors.primary, fontWeight: '700', marginTop: 2 },
   newTrip:         { minHeight: 48, justifyContent: 'center' },
   newTripText:     { color: colors.primary, fontSize: 15, fontWeight: '800' },
-  noTrip:          { backgroundColor: '#FCEBC4', borderRadius: 14, padding: 14, gap: 10 },
+  noTrip:          { backgroundColor: colors.amberBg, borderWidth: 1, borderColor: colors.amberLine, borderRadius: 14, padding: 14, gap: 10 },
   noTripText:      { color: '#5E3900', fontSize: 15 },
   noTripBtn:       { backgroundColor: '#0F5C63', borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   hint:            { color: '#526368', marginTop: 6 },
-  warning:         { backgroundColor: '#FCEBC4', color: '#5E3900', borderRadius: 12, padding: 12, marginTop: 8,
+  warning:         { backgroundColor: colors.amberBg, borderWidth: 1, borderColor: colors.amberLine, color: '#5E3900', borderRadius: 12, padding: 12, marginTop: 8,
                      fontWeight: '700', overflow: 'hidden' },
   analyzing:       { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'center' },
   analyzingText:   { color: '#0F5C63' },
-  label:           { fontSize: 13, fontWeight: '600', color: '#526368', marginTop: 18, marginBottom: 6 },
-  input:           { backgroundColor: '#fff', borderRadius: 10, padding: 14, fontSize: 16, color: '#14262A' },
+  label:           { fontSize: 11, fontWeight: '800', color: '#526368', marginTop: 18, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.4 },
+  input:           { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: colors.cardBorder, padding: 14, fontSize: 16, color: '#14262A' },
   dateText:        { fontSize: 16, color: '#14262A' },
   notes:           { height: 80, textAlignVertical: 'top' },
   chips:           { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip:            { backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
-  chipActive:      { backgroundColor: '#0F5C63' },
+  chip:            { backgroundColor: '#fff', borderRadius: 20, borderWidth: 1, borderColor: colors.cardBorder, paddingHorizontal: 14, paddingVertical: 8 },
+  chipActive:      { backgroundColor: '#0F5C63', borderColor: '#0F5C63' },
   chipText:        { color: '#14262A' },
   chipTextActive:  { color: '#fff', fontWeight: '600' },
-  saveBtn:         { backgroundColor: '#0F5C63', borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 24 },
+  saveBtn:         { backgroundColor: '#0F5C63', borderRadius: 26, height: 52, alignItems: 'center', justifyContent: 'center' },
   disabled:        { opacity: 0.5 },
   saveText:        { color: '#fff', fontSize: 17, fontWeight: '700' },
   deleteBtn:       { marginTop: 16 },

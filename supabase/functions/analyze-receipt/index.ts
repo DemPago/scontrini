@@ -62,9 +62,10 @@ Deno.serve(async (req) => {
   if (quotaError) { console.error('ai_quota_take', quotaError); return reply('Server error', 500); }
   if (used === null) return reply('Too Many Requests', 429);
 
-  // Una lettura non riuscita non conta.
-  const fail = async (status: number) => {
-    await admin.rpc('ai_quota_refund', { p_user: user.id });
+  // Google conta ogni richiesta, anche se lo scontrino è illeggibile: si restituisce la lettura
+  // solo se l'errore è dei loro server (5xx) o il tempo è scaduto, cioè nulla che l'utente possa provocare.
+  const fail = async (status: number, refund = false) => {
+    if (refund) await admin.rpc('ai_quota_refund', { p_user: user.id });
     return reply('Reading failed', status);
   };
 
@@ -84,11 +85,11 @@ Deno.serve(async (req) => {
     );
   } catch (error) {
     console.error('gemini fetch', error);
-    return fail(504);
+    return fail(504, true);
   }
   if (!geminiRes.ok) {
     console.error('gemini status', geminiRes.status);
-    return fail(502);
+    return fail(502, geminiRes.status >= 500);
   }
 
   const data = await geminiRes.json().catch(() => null);

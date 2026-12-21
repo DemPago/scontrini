@@ -5,10 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase, Expense, Trip, CATEGORIES, CATEGORY_LABEL } from '../../lib/supabase';
-import { deleteTrip, tripPeriod, tripStatus, tripTitle } from '../../lib/trips';
+import { deleteTrip, tripPeriod, tripTitle } from '../../lib/trips';
 import { formatAmount, formatDate } from '../../lib/format';
 import { categoryColors, colors } from '../../lib/theme';
-import { StatusPill } from '../../components/ui';
+import { Block, ReimbursedBadge, Separator } from '../../components/ui';
+import { ReimburseSheet } from '../../components/ReimburseSheet';
 import { AddSheet } from '../../components/AddSheet';
 
 const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
@@ -23,6 +24,7 @@ export default function TripScreen() {
   const navigation = useNavigation();
   const insets     = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
+  const [reimbursing, setReimbursing] = useState(false);
 
   const [trip, setTrip]         = useState<Trip | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -65,7 +67,7 @@ export default function TripScreen() {
   if (!trip) return null;
 
   const sent    = trip.status === 'closed';
-  const total   = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const total   = expenses.reduce((s, e) => s + Math.round(Number(e.amount) * 100), 0) / 100;
   const byCategory = [...CATEGORIES, 'trasporto' as const]
     .map(cat => ({ cat, total: expenses.filter(e => e.category === cat).reduce((s, e) => s + Number(e.amount), 0) }))
     .filter(c => c.total > 0);
@@ -74,20 +76,20 @@ export default function TripScreen() {
 
   const header = (
     <>
-      <View style={styles.summary}>
+      <Block>
         <View style={styles.summaryRow}>
-          <Text style={styles.total}>{formatAmount(total)}</Text>
-          <StatusPill status={tripStatus(trip)} />
-        </View>
-        {trip.files_removed_at && <Text style={styles.period}>Allegati rimossi dopo 6 mesi dall’invio.</Text>}
-        <View style={styles.summaryRow}>
-          <Text style={styles.period}>{tripPeriod(trip)}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.period}>{tripPeriod(trip)}{sent ? ' · Inviata' : ' · In corso'}</Text>
+            <Text style={styles.total}>{formatAmount(total)}</Text>
+          </View>
           {!sent && (
-            <TouchableOpacity style={styles.link} onPress={() => router.push({ pathname: '/trip/add', params: { id } })}>
-              <Text style={styles.linkText}>Modifica</Text>
+            <TouchableOpacity style={styles.editBtn} onPress={() => router.push({ pathname: '/trip/add', params: { id } })}>
+              <Text style={styles.editText}>Modifica</Text>
             </TouchableOpacity>
           )}
         </View>
+        {trip.files_removed_at && <Text style={styles.period}>Allegati rimossi dopo 6 mesi dall’invio.</Text>}
+        {sent && <ReimbursedBadge trip={trip} onPress={() => setReimbursing(true)} />}
         {byCategory.length > 0 && (
           <>
             <View style={styles.bar}>
@@ -103,7 +105,7 @@ export default function TripScreen() {
             </View>
           </>
         )}
-      </View>
+      </Block>
       {missing.length > 0 && (
         <TouchableOpacity style={styles.warning} onPress={() => edit(missing[0])}>
           <Ionicons name="warning-outline" size={20} color={colors.warnInk} />
@@ -112,6 +114,7 @@ export default function TripScreen() {
           </Text>
         </TouchableOpacity>
       )}
+      {expenses.length > 0 && <Separator label="Spese" />}
     </>
   );
 
@@ -151,14 +154,12 @@ export default function TripScreen() {
         )}
       />
 
-      <View style={[styles.actions, { paddingBottom: 16 + insets.bottom }]}>
+      <View style={[styles.actions, { paddingBottom: 12 + insets.bottom }]}>
         {sent ? (
-          <>
-            <TouchableOpacity style={styles.primary} onPress={() => router.push({ pathname: '/export/[id]', params: { id } })}>
-              <Ionicons name="send-outline" size={20} color="#fff" />
-              <Text style={styles.primaryText}>Invia di nuovo</Text>
-            </TouchableOpacity>
-          </>
+          <TouchableOpacity style={styles.primary} onPress={() => router.push({ pathname: '/export/[id]', params: { id } })}>
+            <Ionicons name="send-outline" size={20} color="#fff" />
+            <Text style={styles.primaryText}>Invia di nuovo</Text>
+          </TouchableOpacity>
         ) : (
           <>
             <TouchableOpacity style={expenses.length ? styles.add : styles.primary} onPress={() => setAdding(true)}>
@@ -175,6 +176,7 @@ export default function TripScreen() {
         )}
       </View>
       <AddSheet visible={adding} onClose={() => setAdding(false)} tripId={id} />
+      {reimbursing && <ReimburseSheet trip={trip} total={total} onClose={() => setReimbursing(false)} onDone={load} />}
     </View>
   );
 }
@@ -182,36 +184,38 @@ export default function TripScreen() {
 const styles = StyleSheet.create({
   container:   { flex: 1, backgroundColor: colors.bg },
   center:      { flex: 1, justifyContent: 'center' },
-  summary:     { margin: 16, backgroundColor: colors.card, borderRadius: 24, padding: 20, gap: 10 },
-  summaryRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  total:       { fontSize: 40, fontWeight: '800', color: colors.ink },
-  period:      { fontSize: 14, color: colors.muted },
-  link:        { minHeight: 44, justifyContent: 'center', paddingLeft: 16 },
-  linkText:    { color: colors.primary, fontSize: 15, fontWeight: '800' },
-  bar:         { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2 },
-  legend:      { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  summaryRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  total:       { fontSize: 38, fontWeight: '800', color: colors.ink },
+  period:      { fontSize: 13, fontWeight: '700', color: colors.muted },
+  editBtn:     { minHeight: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5, borderColor: colors.primary, justifyContent: 'center' },
+  editText:    { color: colors.primary, fontSize: 14, fontWeight: '800' },
+  bar:         { flexDirection: 'row', height: 14, borderRadius: 8, overflow: 'hidden', borderWidth: 1.5, borderColor: colors.primary, marginTop: 12 },
+  legend:      { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   legendItem:  { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot:         { width: 10, height: 10, borderRadius: 3 },
   legendText:  { fontSize: 13, color: colors.ink },
-  warning:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 12,
-                 minHeight: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.warnBg },
+  warning:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 12,
+                 minHeight: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.amberBg,
+                 borderWidth: 1, borderColor: colors.amberLine },
   warningText: { color: colors.warnInk, fontWeight: '700' },
-  card:        { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card,
-                 marginHorizontal: 16, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
-  icon:        { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  card:        { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16,
+                 borderWidth: 1, borderColor: colors.cardBorder, marginHorizontal: 16, marginBottom: 8, padding: 12 },
+  icon:        { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   body:        { flex: 1 },
   category:    { fontSize: 15, fontWeight: '700', color: colors.ink },
   detail:      { fontSize: 12, color: colors.muted },
-  noFile:      { fontSize: 12, color: '#8A4B00', fontWeight: '700' },
+  noFile:      { fontSize: 12, color: colors.amber, fontWeight: '700' },
   amount:      { fontSize: 16, fontWeight: '800', color: colors.ink },
   empty:       { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 40 },
   footer:      { padding: 20, alignItems: 'center' },
-  danger:      { color: colors.danger },
-  actions:     { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 16 },
-  add:         { flex: 1, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.primary, flexDirection: 'row',
+  danger:      { color: colors.danger, textDecorationLine: 'underline', fontSize: 14 },
+  actions:     { flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingTop: 10, backgroundColor: colors.card,
+                 borderTopWidth: 1, borderTopColor: colors.headerLine,
+                 elevation: 8, shadowColor: '#14262A', shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.12, shadowRadius: 4 },
+  add:         { flex: 1, height: 52, borderRadius: 26, borderWidth: 2, borderColor: colors.primary, flexDirection: 'row',
                  gap: 6, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  addText:     { color: colors.primary, fontSize: 16, fontWeight: '800' },
-  primary:     { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.primary, flexDirection: 'row',
-                 gap: 10, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  addText:     { color: colors.primary, fontSize: 15, fontWeight: '800' },
+  primary:     { flex: 1, height: 52, borderRadius: 26, backgroundColor: colors.primary, flexDirection: 'row',
+                 gap: 8, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: '#fff', fontSize: 15, fontWeight: '800' },
 });

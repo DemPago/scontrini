@@ -12,6 +12,13 @@ export const colors = {
   warnBg: '#FCEBC4',
   warnInk: '#5E3900',
   danger: '#B3261E',
+  cardBorder: '#C5D3D1',
+  headerLine: '#B4C5C3',
+  amber: '#B26B00',
+  amberLine: '#C98A00',
+  amberBg: '#FFF4D6',
+  green: '#1F6B42',
+  greenFill: '#2E8B57',
 };
 
 export const categoryColors = {

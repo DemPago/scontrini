@@ -6,7 +6,7 @@ import {
 } from '@expo-google-fonts/manrope';
 import { supabase } from '../lib/supabase';
 import { homeRoute } from '../lib/homeRoute';
-import { fonts } from '../components/Text';
+import { AppHeader } from '../components/AppHeader';
 
 export default function RootLayout() {
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export default function RootLayout() {
   if (!redirectTo || (!fontsLoaded && !fontError)) return <View style={{ flex: 1, backgroundColor: '#F3F6F5' }} />;
 
   return (
-    <Stack screenOptions={{ headerTitleStyle: { fontFamily: fonts.heavy }, headerTitleAlign: 'center', headerShadowVisible: false }}>
+    <Stack screenOptions={{ header: props => <AppHeader {...props} /> }}>
       <Stack.Screen name="(tabs)"             options={{ headerShown: false }} />
       <Stack.Screen name="trip/[id]"          options={{ title: 'Spese' }} />
       <Stack.Screen name="trip/add"           options={{ title: 'Nuova trasferta', presentation: 'modal' }} />
