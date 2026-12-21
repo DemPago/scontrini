@@ -46,17 +46,6 @@ export default function TripScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const reopenTrip = () => {
-    Alert.alert('Riapri trasferta', 'Serve solo per correggere un errore: poi andrà inviata di nuovo.', [
-      { text: 'Annulla', style: 'cancel' },
-      { text: 'Riapri', onPress: async () => {
-          const { error } = await supabase.from('trips').update({ status: 'open', sent_at: null }).eq('id', id);
-          if (error) Alert.alert('Errore', 'Modifica non salvata. Riprova.');
-          load();
-      } },
-    ]);
-  };
-
   const confirmDeleteTrip = () => {
     if (!trip) return;
     Alert.alert('Elimina trasferta', `Eliminare "${tripTitle(trip)}" e tutte le sue spese?`, [
@@ -143,7 +132,7 @@ export default function TripScreen() {
           <TouchableOpacity
             style={styles.card}
             onPress={() => {
-              if (sent) { Alert.alert('Trasferta inviata', 'Per correggere una spesa riapri la trasferta.'); return; }
+              if (sent) { Alert.alert('Trasferta inviata', 'Una trasferta inviata non si modifica più.'); return; }
               edit(item);
             }}
           >
@@ -165,9 +154,6 @@ export default function TripScreen() {
       <View style={[styles.actions, { paddingBottom: 16 + insets.bottom }]}>
         {sent ? (
           <>
-            <TouchableOpacity style={styles.secondary} onPress={reopenTrip}>
-              <Text style={styles.linkText}>Riapri</Text>
-            </TouchableOpacity>
             <TouchableOpacity style={styles.primary} onPress={() => router.push({ pathname: '/export/[id]', params: { id } })}>
               <Ionicons name="send-outline" size={20} color="#fff" />
               <Text style={styles.primaryText}>Invia di nuovo</Text>
@@ -225,8 +211,6 @@ const styles = StyleSheet.create({
   add:         { flex: 1, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.primary, flexDirection: 'row',
                  gap: 6, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   addText:     { color: colors.primary, fontSize: 16, fontWeight: '800' },
-  secondary:   { height: 56, paddingHorizontal: 22, borderRadius: 28, borderWidth: 2, borderColor: colors.primary,
-                 backgroundColor: colors.card, justifyContent: 'center' },
   primary:     { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.primary, flexDirection: 'row',
                  gap: 10, alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: '#fff', fontSize: 16, fontWeight: '800' },

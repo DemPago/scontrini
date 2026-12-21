@@ -10,7 +10,7 @@ import { colors } from '../lib/theme';
 import { getUser } from '../lib/user';
 import { Attachment, analyzeReceipt, canAnalyze, isImage, pathsOf, signedReceiptUrl, uploadReceipt } from '../lib/receipts';
 import { PickMode, pickAttachment } from '../lib/capture';
-import { formatAmount, formatDate, fromISODate, parseAmount, toISODate } from '../lib/format';
+import { formatAmount, formatDate, fromISODate, parseAmount, parseKm, toISODate } from '../lib/format';
 import { tripPeriod, tripTitle } from '../lib/trips';
 import { KeyboardScreen } from './KeyboardScreen';
 
@@ -58,6 +58,9 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
   const [saving, setSaving]           = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const analyzedUri = useRef<string | null>(null);
+  // Data e categoria cambiate a mano non vengono più sostituite dalla lettura automatica.
+  const dateTouched = useRef(false);
+  const categoryTouched = useRef(false);
 
   // Con più trasferte aperte si propone quella che comprende la data, altrimenti la più recente.
   const byDate = trips.find(t => t.start_date && t.end_date && receiptDate >= t.start_date && receiptDate <= t.end_date);
@@ -80,10 +83,12 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
       const value = parseAmount(String(found.importo ?? ''));
       // Non si sovrascrive quello che l'utente ha già scritto.
       if (!isNaN(value)) setAmount(current => current || value.toFixed(2));
-      if (found.data && /^\d{4}-\d{2}-\d{2}$/.test(found.data)) { setDate(found.data); setReceiptDate(found.data); }
+      if (found.data && /^\d{4}-\d{2}-\d{2}$/.test(found.data)) {
+        if (!dateTouched.current) { setDate(found.data); setReceiptDate(found.data); }
+      }
       const note = found.note ?? found.nota;
       if (note && note !== 'null') setNotes(current => current || note);
-      if ((CATEGORIES as readonly string[]).includes(found.categoria ?? '')) setCategory(found.categoria as Category);
+      if (!categoryTouched.current && (CATEGORIES as readonly string[]).includes(found.categoria ?? '')) setCategory(found.categoria as Category);
     } catch (err: any) {
       if (analyzedUri.current === file.uri) Alert.alert('Compila a mano', err.message);
     } finally {
@@ -157,7 +162,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
 
   const isCar    = category === 'auto';
   const rate     = savedRate ?? settings?.km_rate ?? null;
-  const distance = parseAmount(km);
+  const distance = parseKm(km);
   const carAmount = isCar && rate && !isNaN(distance) ? Math.round(distance * rate * 100) / 100 : NaN;
   const value    = isCar ? carAmount : parseAmount(amount);
   const nights   = trip?.start_date && trip.end_date
@@ -169,7 +174,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
     if (!tripId) { Alert.alert('Trasferta mancante', 'Scegli o crea una trasferta.'); return; }
     if (isCar && !rate) { Alert.alert('Manca il rimborso al km', 'Impostalo in Profilo → Massimali e auto.'); return; }
     if (isNaN(value)) {
-      Alert.alert(isCar ? 'Chilometri' : 'Importo', isCar ? 'Inserisci i chilometri percorsi.' : 'Inserisci un importo valido, per esempio 12,50.');
+      Alert.alert(isCar ? 'Chilometri' : 'Importo', isCar ? 'Inserisci i chilometri percorsi, con al massimo un decimale (per esempio 12,3).' : 'Inserisci un importo valido, per esempio 12,50.');
       return;
     }
     setSaving(true);
@@ -188,18 +193,24 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
         : await supabase.from('expenses').insert({ ...row, trip_id: tripId }).select('id').single();
       if (error) throw error;
 
-      if (expenseId) {
-        const { error: clearError } = await supabase.from('expense_attachments').delete().eq('expense_id', saved.id);
-        if (clearError) throw clearError;
-      }
-      if (paths.length > 1) {
+      // Prima si aggiungono i nuovi allegati, poi si tolgono quelli rimossi: se qualcosa fallisce non se ne perde nessuno.
+      const extras = paths.slice(1);
+      const known = new Set(originalPaths.slice(1));
+      const added = extras.filter(path => !known.has(path));
+      if (added.length) {
         const { error: addError } = await supabase.from('expense_attachments')
-          .insert(paths.slice(1).map(path => ({ expense_id: saved.id, path })));
+          .insert(added.map(path => ({ expense_id: saved.id, path })));
         if (addError) {
           // Una spesa nuova a metà va tolta, altrimenti riprovando si duplica.
           if (!expenseId) await supabase.from('expenses').delete().eq('id', saved.id);
           throw addError;
         }
+      }
+      const dropped = originalPaths.slice(1).filter(path => !extras.includes(path));
+      if (dropped.length) {
+        const { error: dropError } = await supabase.from('expense_attachments')
+          .delete().eq('expense_id', saved.id).in('path', dropped);
+        if (dropError) throw dropError;
       }
       // I file tolti si eliminano solo dopo che la spesa è salvata.
       const removed = originalPaths.filter(p => !paths.includes(p));
@@ -315,7 +326,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
       {isCar ? (
         <>
           <Text style={styles.label}>Chilometri percorsi</Text>
-          <TextInput style={styles.input} value={km} onChangeText={setKm} keyboardType="decimal-pad" placeholder="0" />
+          <TextInput style={styles.input} value={km} onChangeText={v => setKm(v.replace(/[^\d,.]/g, ""))} keyboardType="decimal-pad" placeholder="0" />
           <Text style={styles.hint}>
             {rate
               ? `${String(rate).replace('.', ',')} € al km${isNaN(carAmount) ? '' : ` = ${formatAmount(carAmount)}`}`
@@ -342,7 +353,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
           mode="date"
           onChange={(event, selected) => {
             setShowDatePicker(false);
-            if (event.type !== 'dismissed' && selected) setDate(toISODate(selected));
+            if (event.type !== 'dismissed' && selected) { dateTouched.current = true; setDate(toISODate(selected)); }
           }}
         />
       )}
@@ -350,7 +361,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
       <Text style={styles.label}>Categoria</Text>
       <View style={styles.chips}>
         {[...CATEGORIES, ...(category === 'trasporto' ? ['trasporto' as const] : [])].map(c => (
-          <TouchableOpacity key={c} style={[styles.chip, category === c && styles.chipActive]} onPress={() => setCategory(c)}>
+          <TouchableOpacity key={c} style={[styles.chip, category === c && styles.chipActive]} onPress={() => { categoryTouched.current = true; setCategory(c); }}>
             <Text style={[styles.chipText, category === c && styles.chipTextActive]}>{CATEGORY_LABEL[c]}</Text>
           </TouchableOpacity>
         ))}

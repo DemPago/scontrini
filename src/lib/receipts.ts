@@ -53,7 +53,7 @@ export async function analyzeReceipt(uri: string) {
   });
   if (error) {
     throw new Error(error.context?.status === 429
-      ? 'Hai esaurito le letture automatiche di oggi. Compila i campi a mano.'
+      ? 'Hai esaurito le letture automatiche di questo mese. Compila i campi a mano.'
       : 'Lettura automatica non riuscita. Compila i campi a mano.');
   }
   const match = (data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').match(/\{[\s\S]*\}/);
