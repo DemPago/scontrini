@@ -8,12 +8,15 @@ import { getUser, ownerKey } from '../../lib/user';
 import { formatDate, fromISODate, toISODate } from '../../lib/format';
 import { colors } from '../../lib/theme';
 import { suggestPlaces } from '../../lib/cities';
+import { CaptureMode, openExpense } from '../../lib/capture';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Nuova trasferta, oppure modifica se riceve un id. */
 export default function TripFormScreen() {
   const router     = useRouter();
   const navigation = useNavigation();
-  const { id }     = useLocalSearchParams<{ id?: string }>();
+  const { id, then } = useLocalSearchParams<{ id?: string; then?: CaptureMode }>();
+  const insets     = useSafeAreaInsets();
 
   const [location, setLocation]   = useState('');
   const [start, setStart]         = useState(() => toISODate(new Date()));
@@ -80,27 +83,33 @@ export default function TripFormScreen() {
     };
 
     let error: unknown;
+    let newId: string | undefined;
     if (id) {
       ({ error } = await supabase.from('trips').update(values).eq('id', id));
     } else {
       const user = await getUser();
       if (!user) { setBusy(false); Alert.alert('Errore', 'Sessione scaduta: accedi di nuovo.'); return; }
-      ({ error } = await supabase.from('trips').insert({
+      const created = await supabase.from('trips').insert({
         ...values,
         // Lo slug è unico nel database tra tutti gli utenti: serve un suffisso.
         slug: `${name.toLowerCase().replace(/[^a-z0-9-_]/g, '-')}-${Date.now().toString(36)}`,
         status: 'open',
         owner: ownerKey(user),
-      }));
+      }).select('id').single();
+      error = created.error;
+      newId = created.data?.id;
     }
 
     if (error) { setBusy(false); Alert.alert('Errore', 'Trasferta non salvata. Riprova.'); return; }
+    // Si arriva da "Scatta" senza trasferte aperte: ora si può aggiungere la spesa.
+    if (then && newId && await openExpense(router, then, newId, true)) return;
     router.back();
   };
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior="padding" keyboardVerticalOffset={90}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        {then && <Text style={styles.intro}>Ogni spesa sta in una trasferta. Dimmi dove sei, poi la aggiungiamo.</Text>}
         <Text style={styles.label}>Luogo</Text>
         <TextInput
           style={styles.input}
@@ -155,8 +164,8 @@ export default function TripFormScreen() {
         <TextInput style={styles.input} value={manager} onChangeText={setManager} placeholder="Nome e cognome" />
       </ScrollView>
 
-      <TouchableOpacity style={styles.btn} onPress={save} disabled={busy}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{id ? 'Salva' : 'Crea trasferta'}</Text>}
+      <TouchableOpacity style={[styles.btn, { marginBottom: 16 + insets.bottom }]} onPress={save} disabled={busy}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{id ? 'Salva' : then === 'camera' ? 'Continua e scatta' : then ? 'Continua' : 'Crea trasferta'}</Text>}
       </TouchableOpacity>
     </KeyboardAvoidingView>
   );
@@ -165,6 +174,7 @@ export default function TripFormScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content:   { padding: 16 },
+  intro:     { fontSize: 15, lineHeight: 21, color: colors.muted, fontWeight: '600' },
   label:     { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 14, marginBottom: 6 },
   input:     { backgroundColor: colors.card, borderRadius: 12, padding: 14, fontSize: 16, color: colors.ink },
   value:     { fontSize: 16, color: colors.ink },

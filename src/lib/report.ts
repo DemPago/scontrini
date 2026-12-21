@@ -22,7 +22,7 @@ export async function buildReport(
   let missing = 0;
   const rows: (string | number)[][] = [
     ['Dipendente', `${user.nome} ${user.cognome}`],
-    ['Azienda', user.azienda],
+    ...(user.azienda ? [['Azienda', user.azienda]] : []),
     ...(trip.manager ? [['Responsabile', trip.manager]] : []),
     ['Trasferta', tripTitle(trip)],
     ...(trip.origin ? [['Partenza da', trip.origin]] : []),

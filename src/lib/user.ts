@@ -19,3 +19,10 @@ export async function getUser(): Promise<UserProfile | null> {
 export function ownerKey(profile: UserProfile): string {
   return profile.id;
 }
+
+/** La foto del profilo Google, se c'è. */
+export function avatarOf(authUser: { user_metadata?: Record<string, any>; identities?: { provider: string; identity_data?: Record<string, any> }[] } | null | undefined): string | null {
+  const meta = authUser?.user_metadata ?? {};
+  const google = authUser?.identities?.find(i => i.provider === 'google')?.identity_data ?? {};
+  return meta.avatar_url ?? meta.picture ?? google.avatar_url ?? google.picture ?? null;
+}
