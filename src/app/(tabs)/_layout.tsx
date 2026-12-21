@@ -11,7 +11,7 @@ function BackButton() {
   const router = useRouter();
   return (
     <TouchableOpacity style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
-      accessibilityLabel="Indietro" onPress={() => router.back()}>
+      accessibilityLabel="Indietro" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
       <Ionicons name="arrow-back" size={24} color={colors.ink} />
     </TouchableOpacity>
   );

@@ -10,7 +10,7 @@ export function ProfileButton() {
   const router = useRouter();
   const { url, initials } = useAvatar();
   return (
-    <TouchableOpacity style={styles.touch} accessibilityLabel="Profilo" onPress={() => router.push('/settings')}>
+    <TouchableOpacity style={styles.touch} accessibilityLabel="Profilo" onPress={() => router.navigate('/settings')}>
       {url
         ? <Image source={{ uri: url }} style={styles.circle} />
         : <View style={[styles.circle, styles.initials]}><Text style={styles.initialsText}>{initials || '?'}</Text></View>}

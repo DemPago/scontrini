@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -17,10 +17,11 @@ const MAX_SIDE = 1600;
 /** Foto più leggere: una mail con molti scontrini deve restare nei limiti degli allegati. */
 async function shrinkImage(uri: string): Promise<string> {
   try {
-    const size = await ImageManipulator.manipulate(uri).renderAsync();
+    const { width, height } = await new Promise<{ width: number; height: number }>((resolve, reject) =>
+      Image.getSize(uri, (w, h) => resolve({ width: w, height: h }), reject));
     const context = ImageManipulator.manipulate(uri);
-    if (Math.max(size.width, size.height) > MAX_SIDE) {
-      context.resize(size.width >= size.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+    if (Math.max(width, height) > MAX_SIDE) {
+      context.resize(width >= height ? { width: MAX_SIDE } : { height: MAX_SIDE });
     }
     const result = await (await context.renderAsync()).saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
     return result.uri;
@@ -67,12 +68,16 @@ export async function openExpense(router: Router, mode: CaptureMode, tripId?: st
  * con una sola la spesa va lì; con più d'una il modulo propone quella giusta in base alla data.
  */
 export async function startCapture(router: Router, mode: CaptureMode, tripId?: string): Promise<void> {
-  let id = tripId;
-  if (!id) {
-    const { data, error } = await supabase.from('trips').select('id').eq('status', 'open');
-    if (error) { Alert.alert('Errore', 'Non riesco a caricare le trasferte. Controlla la connessione e riprova.'); return; }
-    if (data.length === 0) { router.push({ pathname: '/trip/add', params: { then: mode } }); return; }
-    if (data.length === 1) id = data[0].id;
+  try {
+    let id = tripId;
+    if (!id) {
+      const { data, error } = await supabase.from('trips').select('id').eq('status', 'open');
+      if (error) throw error;
+      if (data.length === 0) { router.push({ pathname: '/trip/add', params: { then: mode } }); return; }
+      if (data.length === 1) id = data[0].id;
+    }
+    await openExpense(router, mode, id);
+  } catch {
+    Alert.alert('Non riesco ad aprire la spesa', 'Controlla la connessione e riprova.');
   }
-  await openExpense(router, mode, id);
 }

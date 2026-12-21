@@ -42,6 +42,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
   const [trips, setTrips]       = useState<Trip[]>([]);
   const [tripsLoaded, setTripsLoaded] = useState(false);
   const [tripTouched, setTripTouched] = useState(false);
+  const [receiptDate, setReceiptDate] = useState(() => toISODate(new Date()));
   const [pickedTripId, setTripId] = useState(initialTripId);
   const [date, setDate]         = useState(() => toISODate(new Date()));
   const [amount, setAmount]     = useState('');
@@ -59,7 +60,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
   const analyzedUri = useRef<string | null>(null);
 
   // Con più trasferte aperte si propone quella che comprende la data, altrimenti la più recente.
-  const byDate = trips.find(t => t.start_date && t.end_date && date >= t.start_date && date <= t.end_date);
+  const byDate = trips.find(t => t.start_date && t.end_date && receiptDate >= t.start_date && receiptDate <= t.end_date);
   const suggestedId = (byDate ?? trips[0])?.id;
   const tripId = !expenseId && !initialTripId && !tripTouched ? suggestedId : pickedTripId;
   const hasItems = useRef(!!expenseId);
@@ -79,7 +80,7 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
       const value = parseAmount(String(found.importo ?? ''));
       // Non si sovrascrive quello che l'utente ha già scritto.
       if (!isNaN(value)) setAmount(current => current || value.toFixed(2));
-      if (found.data && /^\d{4}-\d{2}-\d{2}$/.test(found.data)) setDate(found.data);
+      if (found.data && /^\d{4}-\d{2}-\d{2}$/.test(found.data)) { setDate(found.data); setReceiptDate(found.data); }
       const note = found.note ?? found.nota;
       if (note && note !== 'null') setNotes(current => current || note);
       if ((CATEGORIES as readonly string[]).includes(found.categoria ?? '')) setCategory(found.categoria as Category);
@@ -305,6 +306,10 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
             </TouchableOpacity>
           )}
         </>
+      )}
+
+      {trip?.start_date && trip.end_date && (date < trip.start_date || date > trip.end_date) && (
+        <Text style={styles.warning}>La data è fuori dal periodo della trasferta ({tripPeriod(trip)}).</Text>
       )}
 
       {isCar ? (

@@ -102,7 +102,12 @@ export default function TripFormScreen() {
 
     if (error) { setBusy(false); Alert.alert('Errore', 'Trasferta non salvata. Riprova.'); return; }
     // Si arriva da "Scatta" senza trasferte aperte: ora si può aggiungere la spesa.
-    if (then && newId && await openExpense(router, then, newId, true)) return;
+    if (then && newId) {
+      if (!(await openExpense(router, then, newId, true).catch(() => false))) {
+        router.replace({ pathname: '/trip/[id]', params: { id: newId } });
+      }
+      return;
+    }
     router.back();
   };
 

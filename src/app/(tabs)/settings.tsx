@@ -7,6 +7,7 @@ import * as Linking from 'expo-linking';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { avatarOf, getUser, UserProfile } from '../../lib/user';
+import { refreshAvatar } from '../../lib/useAvatar';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
 
 const SUPPORT_EMAIL = 'demferraro@gmail.com';
@@ -58,6 +59,7 @@ export default function SettingsScreen() {
     setSaving(false);
     if (error) { Alert.alert('Errore', error.message); return; }
     setEditing(false);
+    refreshAvatar();
     load();
   };
 

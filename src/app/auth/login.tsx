@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Animated, Image } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Animated, Image, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -99,6 +99,7 @@ export default function LoginScreen() {
         </View>
       )}
 
+      <ScrollView contentContainerStyle={styles.scroll} bounces={false}>
       <View style={styles.hero}>
         <Image source={require('../../../assets/login-hero.jpg')} style={styles.heroImage} resizeMode="cover"
           accessibilityLabel="La mascotte di Scontrini: uno scontrino sorridente" />
@@ -143,6 +144,7 @@ export default function LoginScreen() {
           </>
         )}
       </View>
+      </ScrollView>
     </View>
   );
 }
@@ -163,7 +165,8 @@ const styles = StyleSheet.create({
   container:        { flex: 1, backgroundColor: '#fff' },
   progressTrack:    { position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: 'rgba(15,92,99,0.2)', zIndex: 10 },
   progressBar:      { height: 3, backgroundColor: colors.primary },
-  hero:             { flex: 1, minHeight: 260, backgroundColor: '#8FD0B8' },
+  scroll:           { flexGrow: 1 },
+  hero:             { flex: 1, minHeight: 200, backgroundColor: '#8FD0B8' },
   heroImage:        { width: '100%', height: '100%' },
   brand:            { position: 'absolute', left: 16, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff',
                       borderRadius: 22, paddingVertical: 6, paddingLeft: 8, paddingRight: 14 },
