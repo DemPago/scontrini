@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import * as Sentry from '@sentry/react-native';
+import '../lib/sentry';
 import { View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import {
@@ -8,7 +10,7 @@ import { supabase } from '../lib/supabase';
 import { homeRoute } from '../lib/homeRoute';
 import { AppHeader } from '../components/AppHeader';
 
-export default function RootLayout() {
+function RootLayout() {
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,3 +55,5 @@ export default function RootLayout() {
     </Stack>
   );
 }
+
+export default Sentry.wrap(RootLayout);
