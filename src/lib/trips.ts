@@ -19,9 +19,8 @@ export async function deleteTrip(trip: Trip): Promise<void> {
     .from('expenses').select('id, receipt_path, expense_attachments(path)').eq('trip_id', trip.id);
   if (error) throw error;
 
-  // Prima le righe, poi i file: un errore non deve lasciare spese senza scontrino.
-  const { error: expError } = await supabase.from('expenses').delete().eq('trip_id', trip.id);
-  if (expError) throw expError;
+  // Spese e allegati si cancellano a cascata con la trasferta: una sola richiesta, niente trasferte vuote.
+  // I file si tolgono dopo, così un errore non lascia spese senza scontrino.
   const { error: tripError } = await supabase.from('trips').delete().eq('id', trip.id);
   if (tripError) throw tripError;
 
