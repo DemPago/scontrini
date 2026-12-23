@@ -8,7 +8,8 @@ import { supabase, Category, CATEGORIES, CATEGORY_LABEL, Trip } from '../lib/sup
 import { getSettings, limitFor, Settings } from '../lib/settings';
 import { colors } from '../lib/theme';
 import { getUser } from '../lib/user';
-import { Attachment, analyzeReceipt, canAnalyze, isImage, pathsOf, signedReceiptUrl, uploadReceipt } from '../lib/receipts';
+import { Attachment, analyzeReceipt, canAnalyze, isImage, pathsOf, signedReceiptUrl } from '../lib/receipts';
+import { newId, saveExpense } from '../lib/expenses';
 import { PickMode, pickAttachment } from '../lib/capture';
 import { formatAmount, formatDate, fromISODate, parseAmount, parseKm, toISODate } from '../lib/format';
 import { tripPeriod, tripTitle } from '../lib/trips';
@@ -58,6 +59,8 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
   const [saving, setSaving]           = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const analyzedUri = useRef<string | null>(null);
+  const id = useRef(expenseId ?? newId());
+  const uploaded = useRef(new Map<string, string>());
   // Data e categoria cambiate a mano non vengono più sostituite dalla lettura automatica.
   const dateTouched = useRef(false);
   const categoryTouched = useRef(false);
@@ -181,37 +184,12 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
     try {
       const user = await getUser();
       if (!user) throw new Error('Sessione scaduta');
-      const paths: string[] = [];
-      for (const item of items) paths.push(item.path ?? await uploadReceipt(user.id, tripId, item));
-
       const row = {
-        date, amount: value, category, notes: notes.trim(), receipt_path: paths[0] ?? null,
+        date, amount: value, category, notes: notes.trim(),
         km: isCar ? distance : null, km_rate: isCar ? rate : null,
       };
-      const { data: saved, error } = expenseId
-        ? await supabase.from('expenses').update(row).eq('id', expenseId).select('id').single()
-        : await supabase.from('expenses').insert({ ...row, trip_id: tripId }).select('id').single();
-      if (error) throw error;
-
-      // Prima si aggiungono i nuovi allegati, poi si tolgono quelli rimossi: se qualcosa fallisce non se ne perde nessuno.
-      const extras = paths.slice(1);
-      const known = new Set(originalPaths.slice(1));
-      const added = extras.filter(path => !known.has(path));
-      if (added.length) {
-        const { error: addError } = await supabase.from('expense_attachments')
-          .insert(added.map(path => ({ expense_id: saved.id, path })));
-        if (addError) {
-          // Una spesa nuova a metà va tolta, altrimenti riprovando si duplica.
-          if (!expenseId) await supabase.from('expenses').delete().eq('id', saved.id);
-          throw addError;
-        }
-      }
-      const dropped = originalPaths.slice(1).filter(path => !extras.includes(path));
-      if (dropped.length) {
-        const { error: dropError } = await supabase.from('expense_attachments')
-          .delete().eq('expense_id', saved.id).in('path', dropped);
-        if (dropError) throw dropError;
-      }
+      // Una sola scrittura per spesa e allegati; l'id fisso evita doppioni se si riprova.
+      const paths = await saveExpense({ userId: user.id, expenseId: id.current, tripId, row, items, uploaded: uploaded.current });
       // I file tolti si eliminano solo dopo che la spesa è salvata.
       const removed = originalPaths.filter(p => !paths.includes(p));
       if (removed.length) await supabase.storage.from('receipts').remove(removed);
