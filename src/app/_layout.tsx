@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/react-native';
 import '../lib/sentry';
 import { View } from 'react-native';
 import { Stack, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import {
   useFonts, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
@@ -42,6 +43,8 @@ function RootLayout() {
   if (!redirectTo || (!fontsLoaded && !fontError)) return <View style={{ flex: 1, backgroundColor: '#F3F6F5' }} />;
 
   return (
+    <>
+    <StatusBar style="dark" />
     <Stack screenOptions={{ header: props => <AppHeader {...props} /> }}>
       <Stack.Screen name="(tabs)"             options={{ headerShown: false }} />
       <Stack.Screen name="trip/[id]"          options={{ title: 'Spese' }} />
@@ -54,6 +57,7 @@ function RootLayout() {
       <Stack.Screen name="auth/login"         options={{ headerShown: false }} />
       <Stack.Screen name="auth/callback"      options={{ headerShown: false }} />
     </Stack>
+    </>
   );
 }
 
