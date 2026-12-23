@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function TripFormScreen() {
   const router     = useRouter();
   const navigation = useNavigation();
-  const { id, then } = useLocalSearchParams<{ id?: string; then?: CaptureMode }>();
+  const { id, then, copyFrom } = useLocalSearchParams<{ id?: string; then?: CaptureMode; copyFrom?: string }>();
   const insets     = useSafeAreaInsets();
 
   const [location, setLocation]   = useState('');
@@ -59,6 +59,18 @@ export default function TripFormScreen() {
       setBusy(false);
     });
   }, [id, navigation, router]);
+
+  // "Duplica trasferta": luogo, evento e referenti si copiano, le date e le spese no.
+  useEffect(() => {
+    if (!copyFrom || id) return;
+    supabase.from('trips').select('location, event_name, manager, origin').eq('id', copyFrom).single().then(({ data }) => {
+      if (!data) return;
+      setLocation(data.location ?? '');
+      setEventName(data.event_name ?? '');
+      setManager(data.manager ?? '');
+      setOrigin(data.origin ?? '');
+    });
+  }, [copyFrom, id]);
 
   const pick = (value: string) => {
     if (picking === 'start') {

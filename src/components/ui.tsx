@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Text';
 import { colors } from '../lib/theme';
 import { Trip } from '../lib/supabase';
-import { tripPeriod, tripTitle } from '../lib/trips';
+import { daysSinceSent, LATE_AFTER_DAYS, sentLabel, tripPeriod, tripTitle } from '../lib/trips';
 import { formatAmount } from '../lib/format';
 
 /** Blocco chiaro sotto la barra del titolo: totali e riepilogo della schermata. */
@@ -37,6 +37,19 @@ export function ReimbursedBadge({ trip, onPress }: { trip: Trip; onPress?: () =>
       <Text style={[styles.badgeText, { color: done ? colors.green : colors.amber }]}>
         {done ? `Rimborsata ${trip.reimbursed_at!.slice(8, 10)}/${trip.reimbursed_at!.slice(5, 7)}` : 'Da rimborsare'}
       </Text>
+    </TouchableOpacity>
+  );
+}
+
+/** Trasferta inviata in attesa di rimborso: da quanti giorni aspetta; ambra se tanti. Si tocca per segnarla rimborsata. */
+export function WaitingBadge({ trip, onPress }: { trip: Trip; onPress: () => void }) {
+  const days = daysSinceSent(trip);
+  const late = days !== null && days >= LATE_AFTER_DAYS;
+  return (
+    <TouchableOpacity style={styles.badge} onPress={onPress} accessibilityRole="button"
+      accessibilityLabel={`${sentLabel(days)}, tocca per segnarla rimborsata`}>
+      <View style={[styles.eur, styles.eurWait]}><Text style={styles.eurText}>€</Text></View>
+      <Text style={[styles.badgeText, { color: late ? colors.amber : colors.muted }]}>{sentLabel(days)}</Text>
     </TouchableOpacity>
   );
 }
