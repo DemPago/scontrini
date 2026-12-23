@@ -127,9 +127,14 @@ export default function TripScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={<Text style={styles.empty}>Nessuna spesa ancora.{'\n'}Aggiungi la prima con il pulsante qui sotto.</Text>}
         ListFooterComponent={
-          <TouchableOpacity style={styles.footer} onPress={confirmDeleteTrip}>
-            <Text style={styles.danger}>Elimina trasferta</Text>
-          </TouchableOpacity>
+          <View>
+            <TouchableOpacity style={styles.footer} onPress={() => router.push({ pathname: '/trip/add', params: { copyFrom: trip.id } })}>
+              <Text style={styles.link}>Duplica trasferta</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.footer} onPress={confirmDeleteTrip}>
+              <Text style={styles.danger}>Elimina trasferta</Text>
+            </TouchableOpacity>
+          </View>
         }
         renderItem={({ item }) => (
           <TouchableOpacity
@@ -208,6 +213,7 @@ const styles = StyleSheet.create({
   amount:      { fontSize: 16, fontWeight: '800', color: colors.ink },
   empty:       { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 40 },
   footer:      { padding: 20, alignItems: 'center' },
+  link:        { color: colors.primary, textDecorationLine: 'underline', fontSize: 14, fontWeight: '700' },
   danger:      { color: colors.danger, textDecorationLine: 'underline', fontSize: 14 },
   actions:     { flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingTop: 10, backgroundColor: colors.card,
                  borderTopWidth: 1, borderTopColor: colors.headerLine,

@@ -180,6 +180,24 @@ export default function ExpenseForm({ expenseId, tripId: initialTripId, photoUri
       Alert.alert(isCar ? 'Chilometri' : 'Importo', isCar ? 'Inserisci i chilometri percorsi, con al massimo un decimale (per esempio 12,3).' : 'Inserisci un importo valido, per esempio 12,50.');
       return;
     }
+    // Stessa data, importo e categoria nella stessa trasferta: quasi sempre è una foto ripetuta.
+    setSaving(true);
+    const { data: same } = await supabase.from('expenses').select('id')
+      .eq('trip_id', tripId).eq('date', date).eq('amount', value).eq('category', category)
+      .neq('id', id.current).limit(1);
+    if (same && same.length > 0) {
+      setSaving(false);
+      Alert.alert('Sembra già presente', 'In questa trasferta c’è già una spesa con stessa data, importo e categoria. Vuoi salvarla lo stesso?', [
+        { text: 'Annulla', style: 'cancel' },
+        { text: 'Salva lo stesso', onPress: () => { doSave(); } },
+      ]);
+      return;
+    }
+    await doSave();
+  };
+
+  const doSave = async () => {
+    if (!tripId || isNaN(value)) return;
     setSaving(true);
     try {
       const user = await getUser();

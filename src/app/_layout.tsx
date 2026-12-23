@@ -50,6 +50,7 @@ function RootLayout() {
       <Stack.Screen name="expense/edit"       options={{ title: 'Modifica spesa', presentation: 'modal' }} />
       <Stack.Screen name="limits"             options={{ title: 'Massimali e auto' }} />
       <Stack.Screen name="export/[id]"        options={{ title: 'Invia nota spese' }} />
+      <Stack.Screen name="onboarding"         options={{ headerShown: false }} />
       <Stack.Screen name="auth/login"         options={{ headerShown: false }} />
       <Stack.Screen name="auth/callback"      options={{ headerShown: false }} />
     </Stack>
